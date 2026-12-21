@@ -108,8 +108,8 @@ rule is: same repo while it is a module, new repo once it is an app.
 
 Measured, not assumed:
 
-- incremental checks - retest priorities: never-tested > failing recently >
-  long-since-dead; keeps the 2-core box free while staying fresh;
+- [x] incremental checks - retest priorities: never-tested > alive > failing recently >
+  long-since-dead (retested at most once a day); keeps the 2-core box free while staying fresh;
 - DNS cache for the entry country lookup (already bounded, still repeated);
 - benchmark harness (`cargo bench` or a `--bench` flag) for parse/format/check
   phases;

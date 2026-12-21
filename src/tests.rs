@@ -163,6 +163,39 @@ fn metrics_render_from_data_dir() {
 }
 
 #[test]
+fn retest_priority_orders_and_skips_dead() {
+    use crate::registry::Entry;
+    let now = 1_000_000u64;
+    assert_eq!(
+        crate::check::retest_priority(&Entry::default(), now),
+        Some(0)
+    );
+    let alive = Entry {
+        last_epoch: now - 10,
+        ..Default::default()
+    };
+    assert_eq!(crate::check::retest_priority(&alive, now), Some(1));
+    let recent = Entry {
+        last_epoch: now - 10,
+        fails: 3,
+        ..Default::default()
+    };
+    assert_eq!(crate::check::retest_priority(&recent, now), Some(2));
+    let dead_now = Entry {
+        last_epoch: now - 10,
+        fails: 50,
+        ..Default::default()
+    };
+    assert_eq!(crate::check::retest_priority(&dead_now, now), None);
+    let dead_due = Entry {
+        last_epoch: now - 90_000,
+        fails: 50,
+        ..Default::default()
+    };
+    assert_eq!(crate::check::retest_priority(&dead_due, now), Some(3));
+}
+
+#[test]
 fn collections_select_sources_by_tag_or_name() {
     use crate::CollectionCfg;
     use crate::Source;

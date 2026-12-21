@@ -6,7 +6,7 @@
 
 use crate::Config;
 use crate::model::Proxy;
-use crate::registry::Registry;
+use crate::registry::{Entry, Registry};
 use crate::xray::{self, TestCfg};
 use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
@@ -16,7 +16,31 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const RETIRED_MAX_FAILS: u32 = 30;
+const RECENT_FAILS: u32 = 10;
+const DEAD_RETEST_SECS: u64 = 24 * 3600;
 const FLAG_A: u32 = 0x1F1E6;
+
+/// Retest plan for a registry entry: lower priority is tested first, `None`
+/// means skip this run.
+///
+/// 0 - never tested, 1 - alive last time, 2 - failing recently,
+/// 3 - long dead and due (retested at most once a day).
+pub fn retest_priority(e: &Entry, now_epoch: u64) -> Option<u8> {
+    if e.last_epoch == 0 {
+        return Some(0);
+    }
+    if e.fails == 0 {
+        return Some(1);
+    }
+    if e.fails <= RECENT_FAILS {
+        return Some(2);
+    }
+    if now_epoch.saturating_sub(e.last_epoch) >= DEAD_RETEST_SECS {
+        Some(3)
+    } else {
+        None
+    }
+}
 
 /// Run `f` over the items with a fixed number of worker threads.
 pub fn parallel_map<T: Sync, R: Send>(
@@ -215,21 +239,42 @@ pub fn check(cfg: &Config) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let mut reg = Registry::load(&data.join("registry.json"));
 
+    let epoch_now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let mut current: BTreeMap<String, Proxy> = BTreeMap::new();
     for p in &pool {
         current.entry(p.ident()).or_insert_with(|| p.clone());
     }
-    let retired: Vec<(String, Proxy)> = reg
-        .entries
-        .iter()
-        .filter(|(k, e)| !current.contains_key(*k) && e.fails <= RETIRED_MAX_FAILS)
-        .filter_map(|(k, e)| e.proxy.clone().map(|p| (k.clone(), p)))
-        .collect();
-    let mut targets: Vec<(String, Proxy)> = current
-        .iter()
-        .map(|(k, p)| (k.clone(), p.clone()))
-        .collect();
-    targets.extend(retired.iter().cloned());
+
+    // Test plan: never-tested first, then alive, then recently failing,
+    // then long-dead nodes at most once a day (priority 3).
+    let mut plan: Vec<(u8, u64, String, Proxy)> = Vec::new();
+    for (k, p) in &current {
+        let (prio, last) = match reg.entries.get(k) {
+            Some(e) => match retest_priority(e, epoch_now) {
+                Some(pr) => (pr, e.last_epoch),
+                None => continue,
+            },
+            None => (0, 0),
+        };
+        plan.push((prio, last, k.clone(), p.clone()));
+    }
+    let mut retired_tested = 0usize;
+    for (k, e) in &reg.entries {
+        if current.contains_key(k) || e.fails > RETIRED_MAX_FAILS {
+            continue;
+        }
+        let Some(p) = &e.proxy else { continue };
+        let Some(prio) = retest_priority(e, epoch_now) else {
+            continue;
+        };
+        plan.push((prio, e.last_epoch, k.clone(), p.clone()));
+        retired_tested += 1;
+    }
+    plan.sort_by_key(|(prio, last, _, _)| (*prio, *last));
+    let targets: Vec<(String, Proxy)> = plan.into_iter().map(|(_, _, k, p)| (k, p)).collect();
 
     // 1) fast TCP pre-check (parallel: blocking connects in many threads)
     let pre: Vec<bool> = parallel_map(&targets, 64, |_, (_, p)| {
@@ -266,10 +311,6 @@ pub fn check(cfg: &Config) -> Result<(), String> {
 
     // 3) registry update
     let now = now_iso();
-    let epoch_now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
     let mut up: Vec<(String, Proxy, Vec<String>, String)> = Vec::new();
     for ((ident, proxy), res) in reachable.iter().zip(results) {
         let e = reg.entries.entry(ident.clone()).or_default();
@@ -392,7 +433,7 @@ pub fn check(cfg: &Config) -> Result<(), String> {
         "checked_at": now,
         "checked_at_epoch": epoch_now,
         "pool": current.len(),
-        "retired_tested": retired.len(),
+        "retired_tested": retired_tested,
         "tested": reachable.len(),
         "up": up.len(),
         "services": svc,

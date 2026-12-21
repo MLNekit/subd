@@ -16,6 +16,8 @@ versioning: [SemVer](https://semver.org/).
 - Platform matrix (x86_64/arm64 on Linux/macOS/Windows, arm64 Android) with a
   CI build matrix and cross-target `cargo check`.
 - Termux recipe for on-device Android use (`docs/TERMUX.md`).
+- Incremental retesting: nodes are tested by priority (never tested first, then
+  alive, then recently failing); long-dead nodes are retested at most once a day.
 
 ### Planned
 
