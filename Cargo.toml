@@ -1,6 +1,6 @@
 [package]
 name = "subd"
-version = "0.3.0"
+version = "1.0.0"
 edition = "2024"
 description = "Self-hosted subscription service for VPN proxy pools: aggregate, dedup, verify and serve"
 license = "MIT"

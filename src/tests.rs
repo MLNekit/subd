@@ -163,6 +163,20 @@ fn metrics_render_from_data_dir() {
 }
 
 #[test]
+fn legacy_artifact_still_parses() {
+    let raw = include_str!("../tests/fixtures/old_artifact.json");
+    let list: Vec<crate::model::Proxy> = serde_json::from_str(raw).expect("legacy artifact");
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[0].kind, "vless");
+    assert_eq!(list[0].xhttp.as_ref().unwrap().path, "/legacy");
+    assert_eq!(list[1].kind, "hysteria2");
+    // unknown future fields are ignored, known ones survive a round trip
+    let again: Vec<crate::model::Proxy> =
+        serde_json::from_str(&serde_json::to_string(&list).unwrap()).unwrap();
+    assert_eq!(again[0].ident(), list[0].ident());
+}
+
+#[test]
 fn bench_reports_every_phase() {
     let p = parse::parse_link(VLESS).unwrap();
     let out = crate::bench(&[p]);

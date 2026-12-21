@@ -1,0 +1,28 @@
+[
+  {
+    "name": "legacy node",
+    "type": "vless",
+    "server": "old.example.com",
+    "port": 443,
+    "uuid": "11111111-2222-3333-4444-555555555555",
+    "tls": true,
+    "sni": "old.example.com",
+    "network": "xhttp",
+    "xhttp-opts": { "path": "/legacy", "mode": "auto" },
+    "skip-cert-verify": false,
+    "ws-opts": { "path": "/", "headers": {} },
+    "_subName": "some-old-source",
+    "_subDisplayName": "Old Source",
+    "unknown_future_field": { "a": 1 }
+  },
+  {
+    "name": "legacy hysteria",
+    "type": "hysteria2",
+    "server": "1.2.3.4",
+    "port": 8443,
+    "password": "pw",
+    "sni": "hy.example.com",
+    "alpn": ["h3"],
+    "udp": true
+  }
+]

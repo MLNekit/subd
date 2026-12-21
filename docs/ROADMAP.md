@@ -115,13 +115,13 @@ Measured, not assumed:
   on the real pool (release: 25/29/89/46/31/2.8 ms for 6183 nodes);
 - only if measurements justify it: an async resolver or a tokio feature.
 
-## v1.0 - contract freeze
+## v1.0 - contract freeze (done in 1.0.0)
 
-- Data formats frozen with full migrations and a compatibility test;
-- HTTP API documented as stable;
-- packaging: `cargo install subd`, multi-arch Docker images (amd64/arm64),
-  reproducible build notes (pinned toolchain via `rust-toolchain.toml`);
-- complete documentation pass (README, ARCHITECTURE, DESIGN in sync).
+- [x] Data formats frozen with migrations and a compatibility test (`tests/fixtures/`);
+- [x] HTTP API documented as stable (ARCHITECTURE, compatibility promise);
+- [x] packaging: `cargo install subd`, multi-arch Docker build documented (amd64/arm64),
+  `rust-toolchain.toml`; publishing images remains a release task;
+- [x] complete documentation pass (README, ARCHITECTURE, DESIGN in sync).
 
 ## Explicit non-goals
 
