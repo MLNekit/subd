@@ -41,3 +41,8 @@ on macOS, `.msi`/`.exe` (NSIS) on Windows; CI can run the matrix.
 Measured on Windows (v1.0.0): `subd_1.0.0_x64_en-US.msi` (2.85 MiB) and
 `subd_1.0.0_x64-setup.exe` (NSIS, 1.90 MiB) under
 `src-tauri/target/release/bundle/`.
+
+On a tag push CI (`ui-bundle` job) builds the bundles on every OS and attaches
+them to the GitHub release. Release `v1.0.0` contains: `subd_1.0.0_x64_en-US.msi`,
+`subd_1.0.0_x64-setup.exe`, `subd_1.0.0_aarch64.dmg`, `subd_aarch64.app.tar.gz`,
+`subd_1.0.0_amd64.deb`, `subd-1.0.0-1.x86_64.rpm`, `subd_1.0.0_amd64.AppImage`.
