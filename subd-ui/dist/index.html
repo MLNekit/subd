@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>subd</title>
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #12161b; --line: #1f262e; --text: #d7dde3;
+    --dim: #7d8894; --accent: #6ee7b7; --warn: #fbbf24; --bad: #f87171;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+           border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .1em; text-transform: uppercase; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+  .dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  main { display: grid; gap: 16px; padding: 16px 20px 40px; max-width: 1100px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  label { color: var(--dim); font-size: 12px; min-width: 95px; }
+  input[type=text] { flex: 1 1 260px; background: var(--bg); color: var(--text);
+                     border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: var(--mono); font-size: 12px; }
+  textarea { width: 100%; min-height: 90px; background: var(--bg); color: var(--text);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-family: var(--mono); font-size: 12px; }
+  button { background: #1b232c; color: var(--text); border: 1px solid var(--line);
+           border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { border-color: var(--accent); color: var(--accent); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .card { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .card .v { font-size: 22px; font-family: var(--mono); }
+  .card .k { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  .svc { display: flex; flex-wrap: wrap; gap: 6px; }
+  .svc span { background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
+              padding: 2px 10px; font-size: 12px; }
+  pre { margin: 0; max-height: 240px; overflow: auto; background: var(--bg);
+        border: 1px solid var(--line); border-radius: 6px; padding: 10px;
+        font-family: var(--mono); font-size: 12px; color: #9fb0c0; }
+  .hint { color: var(--dim); font-size: 12px; }
+  .ok { color: var(--accent); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>subd</h1>
+  <span id="engine-dot" class="dot"></span>
+  <span id="engine-label" class="hint">движок остановлен</span>
+  <span style="flex:1"></span>
+  <button id="btn-start" class="primary">Запустить</button>
+  <button id="btn-stop">Остановить</button>
+</header>
+<main>
+  <section>
+    <h2>Расположение</h2>
+    <div class="row"><label>Конфиг</label><input id="cfg-path" type="text"></div>
+    <div class="row" style="margin-top:8px"><label>Данные</label><input id="data-dir" type="text"></div>
+    <div class="row" style="margin-top:8px"><label>Бинарь subd</label><input id="subd-bin" type="text"></div>
+    <div class="row" style="margin-top:8px"><label>Лог движка</label><input id="log-path" type="text"></div>
+  </section>
+
+  <section>
+    <h2>Статус</h2>
+    <div class="cards" id="cards"></div>
+    <div class="svc" id="services" style="margin-top:10px"></div>
+  </section>
+
+  <section>
+    <h2>Подписка</h2>
+    <div class="row">
+      <input id="sub-url" type="text" readonly>
+      <button id="btn-copy">Копировать</button>
+    </div>
+    <p class="hint">Эту ссылку вставляй в VPN-клиент (Exclave, Happ, v2rayNG, Clash…).</p>
+  </section>
+
+  <section>
+    <h2>Источники (config.json)</h2>
+    <textarea id="sources" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="btn-reload" >Перечитать</button>
+      <button id="btn-save" class="primary">Сохранить</button>
+      <span id="save-state" class="hint"></span>
+    </div>
+    <p class="hint">Одна строка = один источник: имя URL</p>
+  </section>
+
+  <section>
+    <h2>Лог</h2>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script>
+const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
+const $ = (id) => document.getElementById(id);
+const store = window.localStorage;
+
+const fields = ["cfg-path", "data-dir", "subd-bin", "log-path"];
+const defaults = {
+  "cfg-path": "subd/config.json",
+  "data-dir": "subd/data",
+  "subd-bin": "subd",
+  "log-path": "subd/data/engine.log",
+};
+for (const f of fields) {
+  $(f).value = store.getItem(f) || defaults[f];
+  $(f).addEventListener("change", () => store.setItem(f, $(f).value));
+}
+
+let cfg = null;
+
+function args() {
+  return { dataDir: $("data-dir").value };
+}
+
+async function refreshStatus() {
+  try {
+    const st = await invoke("status", { dataDir: $("data-dir").value, collection: cfg?.collection || "all-open-whitelist" });
+    const rep = st.report || {};
+    const cards = [
+      ["опубликовано", st.published],
+      ["пул", rep.pool ?? "?"],
+      ["живых", rep.up ?? "?"],
+      ["проверено", rep.tested ?? "?"],
+      ["длительность, с", rep.duration_sec ?? "?"],
+      ["последний прогон", rep.checked_at ? String(rep.checked_at).replace("T", " ").slice(0, 16) : "?"],
+    ];
+    $("cards").innerHTML = cards.map(([k, v]) => `<div class="card"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+    const svc = rep.services || {};
+    $("services").innerHTML = Object.entries(svc).map(([n, c]) => `<span>${n} ${c}</span>`).join("");
+    const running = await invoke("engine_running");
+    $("engine-dot").className = "dot" + (running ? " on" : "");
+    $("engine-label").textContent = running ? "движок работает" : "движок остановлен";
+  } catch (e) { console.error(e); }
+}
+
+async function loadConfig() {
+  try {
+    cfg = await invoke("read_config", { path: $("cfg-path").value });
+    const listen = cfg.listen || "127.0.0.1:18081";
+    $("sub-url").value = `http://${listen}/share/col/${cfg.collection || "all-open-whitelist"}`;
+    $("sources").value = (cfg.sources || []).map(s => `${s.name} ${s.url}`).join("\n");
+    $("save-state").textContent = "";
+  } catch (e) {
+    $("save-state").textContent = "не прочитался: " + e;
+    $("save-state").className = "hint bad";
+  }
+}
+
+async function saveConfig() {
+  const lines = $("sources").value.split("\n").map(l => l.trim()).filter(Boolean);
+  const sources = [];
+  for (const line of lines) {
+    const i = line.indexOf(" ");
+    if (i < 1) continue;
+    sources.push({ name: line.slice(0, i), url: line.slice(i + 1).trim() });
+  }
+  cfg.sources = sources;
+  try {
+    await invoke("save_config", { path: $("cfg-path").value, config: cfg });
+    $("save-state").textContent = `сохранено (${sources.length} источников, бэкап .bak)`;
+    $("save-state").className = "hint ok";
+  } catch (e) {
+    $("save-state").textContent = "ошибка: " + e;
+    $("save-state").className = "hint bad";
+  }
+}
+
+async function startEngine() {
+  try {
+    const msg = await invoke("start_engine", {
+      subdBin: $("subd-bin").value, config: $("cfg-path").value, log: $("log-path").value,
+    });
+    $("engine-label").textContent = msg;
+  } catch (e) { $("engine-label").textContent = "не запустился: " + e; }
+  refreshStatus();
+}
+
+async function stopEngine() {
+  try { await invoke("stop_engine"); } catch (e) { console.error(e); }
+  refreshStatus();
+}
+
+async function refreshLog() {
+  try {
+    const lines = await invoke("tail_log", { path: $("log-path").value, lines: 40 });
+    $("log").textContent = lines.join("\n") || "(пусто)";
+    $("log").scrollTop = $("log").scrollHeight;
+  } catch (e) { console.error(e); }
+}
+
+$("btn-start").onclick = startEngine;
+$("btn-stop").onclick = stopEngine;
+$("btn-save").onclick = saveConfig;
+$("btn-reload").onclick = loadConfig;
+$("btn-copy").onclick = () => navigator.clipboard.writeText($("sub-url").value);
+
+loadConfig().then(refreshStatus);
+setInterval(() => { refreshStatus(); refreshLog(); }, 5000);
+</script>
+</body>
+</html>
