@@ -213,11 +213,11 @@ async function refreshStatus() {
     const rep = st.report || {};
     const cards = [
       ["опубликовано", st.published],
-      ["пул", rep.pool ?? "?"],
-      ["живых", rep.up ?? "?"],
-      ["проверено", rep.tested ?? "?"],
-      ["длительность, с", rep.duration_sec ?? "?"],
-      ["последний прогон", rep.checked_at ? String(rep.checked_at).replace("T", " ").slice(0, 16) : "?"],
+      ["пул", rep.pool ?? "\u2014"],
+      ["живых", rep.up ?? "\u2014"],
+      ["проверено", rep.tested ?? "\u2014"],
+      ["длительность, с", rep.duration_sec ?? "\u2014"],
+      ["последний прогон", rep.checked_at ? String(rep.checked_at).replace("T", " ").slice(0, 16) : "\u2014"],
     ];
     $("cards").innerHTML = cards.map(([k, v]) =>
       `<div class="card"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
