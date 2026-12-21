@@ -78,9 +78,13 @@ would do them.
 A client application is a different product from the service; the repo split
 rule is: same repo while it is a module, new repo once it is an app.
 
-- **Android client** (`subd-android`): Kotlin + Compose UI, import the
-  subscription URL, `VpnService` + embedded core (libXray / sing-box), per-app
-  routing. Weeks of work - only when wanted.
+- **Android app** (`subd-android`): not a VPN server and not a VPN client - a
+  local subscription provider. Embeds the subd core (Rust via JNI/UniFFI),
+  runs a foreground service with a local HTTP endpoint on `127.0.0.1:18081`,
+  refreshes the pool every N hours (WorkManager/AlarmManager + Doze caveats),
+  has a small UI to manage source URLs. Any VPN client (Happ, Exclave,
+  v2rayNG, ...) imports the local link as its subscription. Needs an arm64
+  Xray binary (or the core as a library) for probing and careful battery work.
 - **Windows tray/installer**: only if the NSSM service recipe is not enough.
 
 ## v0.5 - performance
