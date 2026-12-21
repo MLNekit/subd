@@ -62,6 +62,7 @@ cp config.example.json config.json   # edit it
 | macOS | `cargo install --path .`, run it as a launchd agent (a plist example is planned) |
 | Windows | NSSM service recipe: `deploy/README.md` |
 | Android | Termux recipe: `docs/TERMUX.md` (serves to `127.0.0.1` for the VPN client) |
+| Package managers | `packaging/`: deb (`cargo deb`), rpm, AUR, Homebrew, Nix, Guix, winget, Scoop |
 
 Supported targets: `x86_64`/`aarch64` on Linux, macOS, Windows; `arm64` on
 Android. CI checks every target and builds natively on Linux/macOS/Windows.

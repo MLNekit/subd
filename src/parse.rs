@@ -185,6 +185,7 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                 xhttp: None,
                 flow: p.q("flow").map(str::to_string),
                 alter_id: None,
+                source: None,
             };
             tls_of(&p, &mut proxy);
             transport(&p, &mut proxy);
@@ -235,6 +236,7 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                         .and_then(|x| x.parse().ok())
                         .or_else(|| a.as_u64().map(|n| n as u32))
                 }),
+                source: None,
             };
             if proxy.server.is_empty() {
                 return None;
@@ -329,6 +331,7 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                 xhttp: None,
                 flow: None,
                 alter_id: None,
+                source: None,
             };
             if proxy.tls {
                 proxy.sni = p
@@ -380,6 +383,7 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                 xhttp: None,
                 flow: None,
                 alter_id: None,
+                source: None,
             })
         }
         "hysteria2" | "hy2" => {
@@ -404,6 +408,7 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                 xhttp: None,
                 flow: None,
                 alter_id: None,
+                source: None,
             })
         }
         "tuic" | "anytls" => {
@@ -437,6 +442,7 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                 xhttp: None,
                 flow: None,
                 alter_id: None,
+                source: None,
             })
         }
         _ => None,

@@ -66,7 +66,7 @@ would do them.
   syntax are fully different languages - not before someone actually uses them).
 - sing-box: full transport coverage as sing-box gains them (xhttp today is not
   expressible - nodes are skipped, never downgraded).
-- Per-source tags and multiple collections (one process, several artifacts).
+- [x] Per-source tags and multiple collections (one process, several artifacts).
 - Subscription formats as *inputs*: Clash YAML and JSON proxy lists (today only
   link lists appear in the sources).
 - [x] **Android, on-device use**: document running `subd` under Termux so a phone

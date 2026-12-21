@@ -1,0 +1,16 @@
+PackageIdentifier: MLNekit.subd
+PackageVersion: 0.3.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: subd.exe
+    PortableCommandAlias: subd
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/MLNekit/subd/releases/download/v0.3.0/subd-x86_64-pc-windows-msvc.zip
+    InstallerSha256: TODO
+  - Architecture: arm64
+    InstallerUrl: https://github.com/MLNekit/subd/releases/download/v0.3.0/subd-aarch64-pc-windows-msvc.zip
+    InstallerSha256: TODO
+ManifestType: installer
+ManifestVersion: 1.6.0

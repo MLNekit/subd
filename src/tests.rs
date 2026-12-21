@@ -163,6 +163,61 @@ fn metrics_render_from_data_dir() {
 }
 
 #[test]
+fn collections_select_sources_by_tag_or_name() {
+    use crate::CollectionCfg;
+    use crate::Source;
+    let sources = vec![
+        Source {
+            name: "agg-a".into(),
+            url: "https://a".into(),
+            tags: vec!["generic".into()],
+        },
+        Source {
+            name: "wl-b".into(),
+            url: "https://b".into(),
+            tags: vec!["whitelist".into()],
+        },
+    ];
+    let mut a = parse::parse_link("vless://u@h.com:443?security=tls#x").unwrap();
+    a.source = Some("agg-a".into());
+    let mut b = parse::parse_link("vless://v@h2.com:443?security=tls#y").unwrap();
+    b.source = Some("wl-b".into());
+    let all = CollectionCfg {
+        name: "all".into(),
+        ..Default::default()
+    };
+    assert!(all.includes(&a, &sources) && all.includes(&b, &sources));
+    let wl = CollectionCfg {
+        name: "wl".into(),
+        tags: vec!["whitelist".into()],
+        ..Default::default()
+    };
+    assert!(wl.includes(&b, &sources) && !wl.includes(&a, &sources));
+    let by_name = CollectionCfg {
+        name: "one".into(),
+        sources: vec!["agg-a".into()],
+        ..Default::default()
+    };
+    assert!(by_name.includes(&a, &sources) && !by_name.includes(&b, &sources));
+    // a proxy without a source never matches a filtered collection
+    let unknown = parse::parse_link("vless://z@h3.com:443?security=tls#z").unwrap();
+    assert!(!wl.includes(&unknown, &sources));
+}
+
+#[test]
+fn effective_collections_defaults_to_single() {
+    let cfg: crate::Config = serde_json::from_str(r#"{"sources":[],"collection":"main"}"#).unwrap();
+    let cols = cfg.effective_collections();
+    assert_eq!(cols.len(), 1);
+    assert_eq!(cols[0].name, "main");
+    let cfg2: crate::Config = serde_json::from_str(
+        r#"{"sources":[],"collections":[{"name":"a"},{"name":"b","tags":["wl"]}]}"#,
+    )
+    .unwrap();
+    assert_eq!(cfg2.effective_collections().len(), 2);
+}
+
+#[test]
 fn artifact_history_rotation() {
     assert_eq!(
         crate::check::history_name("col", "2026-12-21T15:04:05Z"),

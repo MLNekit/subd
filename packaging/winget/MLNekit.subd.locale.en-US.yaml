@@ -1,0 +1,10 @@
+PackageIdentifier: MLNekit.subd
+PackageVersion: 0.3.0
+PackageLocale: en-US
+Publisher: MLNekit
+PackageName: subd
+License: MIT
+ShortDescription: Self-hosted subscription service for VPN proxy pools
+PackageUrl: https://github.com/MLNekit/subd
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

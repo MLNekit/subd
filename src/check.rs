@@ -305,46 +305,64 @@ pub fn check(cfg: &Config) -> Result<(), String> {
 
     // 5) names
     let all = services.len();
-    let mut artifact: Vec<Proxy> = Vec::new();
-    for (_, p, svcs, exit_ip) in &up {
+    let mut named_by_ident: BTreeMap<String, String> = BTreeMap::new();
+    for (k, p, svcs, exit_ip) in &up {
         let entry_cc = reg
             .geo
             .get(&xray::resolve_ip(&p.server))
             .cloned()
             .unwrap_or_default();
         let exit_cc = reg.geo.get(exit_ip).cloned().unwrap_or_default();
-        let mut named = p.clone();
-        named.name = Some(display_name(p, svcs, all, &entry_cc, &exit_cc));
-        artifact.push(named);
+        named_by_ident.insert(k.clone(), display_name(p, svcs, all, &entry_cc, &exit_cc));
     }
 
-    // 6) guards + publish
-    let art_path = data.join(format!("{}.json", cfg.collection));
-    let prev = std::fs::read_to_string(&art_path)
-        .ok()
-        .and_then(|s| serde_json::from_str::<Vec<Proxy>>(&s).ok())
-        .map(|v| v.len())
-        .unwrap_or(0);
-    if artifact.is_empty() {
-        return Err("no working nodes - keeping previous artifact".into());
+    // 6) guards + publish one artifact per collection
+    let mut published: BTreeMap<String, usize> = BTreeMap::new();
+    for col in cfg.effective_collections() {
+        let items: Vec<Proxy> = up
+            .iter()
+            .filter(|(_, p, _, _)| col.includes(p, &cfg.sources))
+            .filter_map(|(k, p, _, _)| {
+                let name = named_by_ident.get(k)?;
+                let mut q = p.clone();
+                q.name = Some(name.clone());
+                Some(q)
+            })
+            .collect();
+        published.insert(col.name.clone(), items.len());
+        let art_path = data.join(format!("{}.json", col.name));
+        let prev = std::fs::read_to_string(&art_path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<Vec<Proxy>>(&s).ok())
+            .map(|v| v.len())
+            .unwrap_or(0);
+        if items.is_empty() {
+            crate::logging::warn(&format!(
+                "collection {}: no working nodes - kept previous",
+                col.name
+            ));
+            continue;
+        }
+        if prev >= 20 && items.len() * 10 < prev * 3 {
+            crate::logging::warn(&format!(
+                "collection {} shrank {} -> {} - kept previous",
+                col.name,
+                prev,
+                items.len()
+            ));
+            continue;
+        }
+        if cfg.artifact_history > 0 && art_path.exists() {
+            let hist = data.join(history_name(&col.name, &now));
+            let _ = std::fs::copy(&art_path, &hist);
+            prune_history(data, &col.name, cfg.artifact_history);
+        }
+        crate::fsutil::write_atomic(&art_path, serde_json::to_string(&items).unwrap().as_bytes())
+            .map_err(|e| e.to_string())?;
     }
-    if prev >= 20 && artifact.len() * 10 < prev * 3 {
-        return Err(format!(
-            "artifact shrank {} -> {} - keeping previous",
-            prev,
-            artifact.len()
-        ));
+    if published.values().all(|n| *n == 0) {
+        return Err("no working nodes - keeping previous artifacts".into());
     }
-    if cfg.artifact_history > 0 && art_path.exists() {
-        let hist = data.join(history_name(&cfg.collection, &now));
-        let _ = std::fs::copy(&art_path, &hist);
-        prune_history(data, &cfg.collection, cfg.artifact_history);
-    }
-    crate::fsutil::write_atomic(
-        &art_path,
-        serde_json::to_string(&artifact).unwrap().as_bytes(),
-    )
-    .map_err(|e| e.to_string())?;
     let pruned = reg.prune(cfg.registry_keep_days, cfg.registry_max_fails, epoch_now);
     reg.save(&data.join("registry.json"));
 
@@ -379,7 +397,8 @@ pub fn check(cfg: &Config) -> Result<(), String> {
         "up": up.len(),
         "services": svc,
         "sources": sources_summary,
-        "published": artifact.len(),
+        "published": published.values().next().copied().unwrap_or(0),
+        "collections": published,
         "registry": reg.entries.len(),
         "pruned": pruned,
         "duration_sec": started.elapsed().as_secs(),

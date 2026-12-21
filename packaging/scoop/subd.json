@@ -1,0 +1,28 @@
+{
+  "version": "0.3.0",
+  "description": "Self-hosted subscription service for VPN proxy pools",
+  "homepage": "https://github.com/MLNekit/subd",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/MLNekit/subd/releases/download/v0.3.0/subd-x86_64-pc-windows-msvc.zip",
+      "hash": "TODO"
+    },
+    "arm64": {
+      "url": "https://github.com/MLNekit/subd/releases/download/v0.3.0/subd-aarch64-pc-windows-msvc.zip",
+      "hash": "TODO"
+    }
+  },
+  "bin": "subd.exe",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/MLNekit/subd/releases/download/v$version/subd-x86_64-pc-windows-msvc.zip"
+      },
+      "arm64": {
+        "url": "https://github.com/MLNekit/subd/releases/download/v$version/subd-aarch64-pc-windows-msvc.zip"
+      }
+    }
+  }
+}

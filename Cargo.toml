@@ -18,3 +18,17 @@ ctrlc = "3"
 [profile.release]
 opt-level = 2
 lto = true
+
+[package.metadata.deb]
+maintainer = "Nikita <andreevnikita02@gmail.com>"
+copyright = "2026, Nikita"
+license-file = ["LICENSE", "0"]
+extended-description = "Self-hosted subscription service for VPN proxy pools: aggregate, dedup, verify and serve"
+section = "net"
+priority = "optional"
+depends = "$auto, curl"
+assets = [
+  ["target/release/subd", "usr/bin/", "755"],
+  ["deploy/subd.service", "lib/systemd/system/", "644"],
+  ["config.example.json", "etc/subd/", "644"],
+]

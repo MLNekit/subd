@@ -54,6 +54,9 @@ pub struct Proxy {
     pub flow: Option<String>,
     #[serde(rename = "alterId", default, skip_serializing_if = "Option::is_none")]
     pub alter_id: Option<u32>,
+    /// Origin source name (internal, ignored by clients).
+    #[serde(rename = "_source", default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

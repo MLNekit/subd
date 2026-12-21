@@ -1,0 +1,24 @@
+# Maintainer: Nikita <andreevnikita02@gmail.com>
+pkgname=subd
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Self-hosted subscription service for VPN proxy pools"
+arch=("x86_64" "aarch64")
+url="https://github.com/MLNekit/subd"
+license=("MIT")
+depends=("curl")
+makedepends=("cargo")
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=("SKIP")
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  cargo build --release --locked
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 deploy/subd.service "$pkgdir/usr/lib/systemd/system/subd.service"
+}

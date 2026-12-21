@@ -6,6 +6,17 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Per-source tags and multiple collections: `sources[].tags` and
+  `collections[]` (`{name, tags, sources}`); `collection` stays as the single
+  implicit one. Each collection is published and rotated separately.
+- Packaging manifests: deb (`cargo-deb` metadata), rpm spec, AUR PKGBUILD,
+  Homebrew formula, Nix package, Guix definition, winget, Scoop.
+- Platform matrix (x86_64/arm64 on Linux/macOS/Windows, arm64 Android) with a
+  CI build matrix and cross-target `cargo check`.
+- Termux recipe for on-device Android use (`docs/TERMUX.md`).
+
 ### Planned
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestone: v0.4 (compatibility).

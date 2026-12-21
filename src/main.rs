@@ -40,6 +40,9 @@ pub struct Config {
     pub services: Vec<Service>,
     #[serde(default)]
     pub test: TestSettings,
+    /// Several artifacts at once; when empty, `collection` is the single one.
+    #[serde(default)]
+    pub collections: Vec<CollectionCfg>,
     #[serde(default = "default_interval")]
     pub interval_hours: u64,
     /// Registry entries untested for this many days are dropped.
@@ -59,10 +62,42 @@ pub struct Config {
     pub geo_api: String,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, Clone)]
 pub struct Source {
     pub name: String,
     pub url: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
+#[derive(serde::Deserialize, Clone, Default)]
+pub struct CollectionCfg {
+    pub name: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub sources: Vec<String>,
+}
+
+impl CollectionCfg {
+    /// A proxy belongs to the collection when no filter is set, or when its
+    /// source is listed by name or carries one of the collection's tags.
+    pub fn includes(&self, p: &Proxy, sources: &[Source]) -> bool {
+        if self.tags.is_empty() && self.sources.is_empty() {
+            return true;
+        }
+        let Some(src) = &p.source else {
+            return false;
+        };
+        if self.sources.iter().any(|s| s == src) {
+            return true;
+        }
+        sources
+            .iter()
+            .find(|s| &s.name == src)
+            .map(|s| s.tags.iter().any(|t| self.tags.contains(t)))
+            .unwrap_or(false)
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -123,6 +158,21 @@ fn d_max_fails() -> u32 {
 
 fn d_history() -> usize {
     20
+}
+
+impl Config {
+    /// Configured collections; a single implicit one from `collection` otherwise.
+    pub fn effective_collections(&self) -> Vec<CollectionCfg> {
+        if self.collections.is_empty() {
+            vec![CollectionCfg {
+                name: self.collection.clone(),
+                tags: vec![],
+                sources: vec![],
+            }]
+        } else {
+            self.collections.clone()
+        }
+    }
 }
 
 fn d_workers() -> usize {
@@ -421,7 +471,10 @@ fn build(cfg_path: &str) {
     for s in &cfg.sources {
         match fetch(&s.url) {
             Ok(body) => {
-                let parsed = parse::parse_source(&body);
+                let mut parsed = parse::parse_source(&body);
+                for p in &mut parsed {
+                    p.source = Some(s.name.clone());
+                }
                 logging::debug(&format!(
                     "{:<20} {:>5} parsed  ({} bytes)",
                     s.name,
