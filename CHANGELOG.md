@@ -6,10 +6,16 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `GET /metrics`: Prometheus text with pool/up node counts, per-service counts,
+  sweep duration and timestamp, and per-source yields (from the new
+  `sources.json` sidecar written by `build`).
+
 ### Planned
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestone: v0.3 (observability:
-`/metrics`, source health, `subd status`, artifact history).
+source health, `subd status`, artifact history, service examples).
 
 ## [0.2.0] - 2026-12-21
 

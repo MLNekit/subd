@@ -324,6 +324,7 @@ pub fn check(cfg: &Config) -> Result<(), String> {
     }
     let report = json!({
         "checked_at": now,
+        "checked_at_epoch": epoch_now,
         "pool": current.len(),
         "retired_tested": retired.len(),
         "tested": reachable.len(),

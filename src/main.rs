@@ -10,6 +10,7 @@ mod check;
 mod format;
 mod fsutil;
 mod logging;
+mod metrics;
 mod model;
 mod parse;
 mod registry;
@@ -378,6 +379,7 @@ fn fetch(url: &str) -> Result<String, String> {
 fn build(cfg_path: &str) {
     let cfg = load_config(cfg_path);
     let mut all: Vec<Proxy> = Vec::new();
+    let mut source_stats: Vec<serde_json::Value> = Vec::new();
     for s in &cfg.sources {
         match fetch(&s.url) {
             Ok(body) => {
@@ -388,9 +390,15 @@ fn build(cfg_path: &str) {
                     parsed.len(),
                     body.len()
                 ));
+                source_stats.push(serde_json::json!(
+                    {"name": s.name, "parsed": parsed.len(), "failed": false}));
                 all.extend(parsed);
             }
-            Err(e) => logging::warn(&format!("{:<20} FAILED: {}", s.name, e)),
+            Err(e) => {
+                logging::warn(&format!("{:<20} FAILED: {}", s.name, e));
+                source_stats.push(serde_json::json!(
+                    {"name": s.name, "parsed": 0, "failed": true}));
+            }
         }
     }
     let total = all.len();
@@ -411,5 +419,7 @@ fn build(cfg_path: &str) {
     std::fs::create_dir_all(&dir).ok();
     let out = dir.join("pool.json");
     let _ = fsutil::write_atomic(&out, serde_json::to_string(&dedup).unwrap().as_bytes());
+    let sidecar = serde_json::json!({"pool_unique": dedup.len(), "sources": source_stats});
+    let _ = fsutil::write_atomic(&dir.join("sources.json"), sidecar.to_string().as_bytes());
     logging::debug(&format!("written {}", out.display()));
 }

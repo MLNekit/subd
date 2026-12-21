@@ -137,6 +137,32 @@ fn singbox_skips_xhttp() {
 }
 
 #[test]
+fn metrics_render_from_data_dir() {
+    let dir = std::env::temp_dir().join("subd_test_metrics");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("report.json"),
+        r#"{"pool": 100, "up": 7, "duration_sec": 12, "checked_at_epoch": 1700000000, "services": {"YouTube": 5, "Telegram": 3}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("sources.json"),
+        r#"{"sources": [{"name": "agg-a", "parsed": 10, "failed": false}, {"name": "agg-b", "parsed": 0, "failed": true}]}"#,
+    )
+    .unwrap();
+    let text = crate::metrics::render(&dir);
+    assert!(text.contains("subd_pool_nodes 100"));
+    assert!(text.contains("subd_up_nodes 7"));
+    assert!(text.contains("subd_service_nodes{service=\"YouTube\"} 5"));
+    assert!(text.contains("subd_last_sweep_timestamp_seconds 1700000000"));
+    assert!(text.contains("subd_source_parsed_nodes{source=\"agg-a\"} 10"));
+    assert!(text.contains("subd_source_failed{source=\"agg-b\"} 1"));
+    let empty = std::env::temp_dir().join("subd_test_metrics_empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    assert_eq!(crate::metrics::render(&empty), "");
+}
+
+#[test]
 fn registry_migrates_old_layout() {
     let dir = std::env::temp_dir().join("subd_test_reg");
     std::fs::create_dir_all(&dir).unwrap();

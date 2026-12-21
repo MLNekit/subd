@@ -63,7 +63,8 @@ read (forward compatible).
 | File | Written by | Contents | Sensitivity |
 |---|---|---|---|
 | `pool.json` | `build` | `[Proxy]`, unique TLS nodes | credentials of public nodes |
-| `registry.json` | `check` | map `ident -> Entry` + `_geo` + (planned) `_schema` | **credentials, mode 600** |
+| `sources.json` | `build` | per-source parsed/failed counters + pool size | public |
+| `registry.json` | `check` | map `ident -> Entry` + `_geo` + `_schema` | **credentials, mode 600** |
 | `<collection>.json` | `check` | `[Proxy]` with display names, published | public artifact |
 | `report.json` | `check` | counters of the last sweep | public |
 
@@ -79,6 +80,7 @@ files get mode 600 on unix.
 | Route | Response |
 |---|---|
 | `GET /health` | `ok` |
+| `GET /metrics` | Prometheus text: pool/up nodes, per-service counts, sweep duration and timestamp, per-source yields |
 | `GET /share/col/<name>` | artifact in the negotiated format |
 | `GET /share/sub/<name>` | same |
 | `GET /share/<name>` | same |

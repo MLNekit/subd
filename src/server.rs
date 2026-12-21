@@ -97,6 +97,10 @@ fn handle(mut stream: TcpStream, cfg: &ServerCfg) {
     if path == "/health" {
         return respond(&mut stream, "200 OK", "text/plain", "ok");
     }
+    if path == "/metrics" {
+        let body = crate::metrics::render(std::path::Path::new(&cfg.data_dir));
+        return respond(&mut stream, "200 OK", "text/plain; version=0.0.4", &body);
+    }
     let rest = path
         .strip_prefix("/share/col/")
         .or_else(|| path.strip_prefix("/share/sub/"))

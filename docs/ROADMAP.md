@@ -44,7 +44,7 @@ would do them.
 
 ## v0.3 - observability and operations
 
-- **`/metrics`** - Prometheus text format: pool size, up, per-service counts,
+- [x] **`/metrics`** - Prometheus text format: pool size, up, per-service counts,
   sweep duration, last sweep timestamp, source yields. Cheap and matches the
   existing monitoring stack around it.
 - **Source health in `report.json`** - per source: parsed, unique-contributed,
@@ -53,6 +53,12 @@ would do them.
 - **Artifact history** - keep the last N artifacts (`<name>.<timestamp>.json`)
   so a bad publish can be inspected/rolled back.
 - **systemd unit example** and a non-Docker deployment in the README.
+- **Windows service mode** - `subd service install|uninstall|run` (native via the
+  `windows-service` crate, or NSSM documented as the zero-code alternative):
+  the service runs `subd run`, so any proxy client can point at
+  `http://127.0.0.1:<port>/share/col/<name>` and always get a fresh, verified
+  list refreshed on schedule. Same binary, `#[cfg(windows)]` module only -
+  no separate repository unless a GUI/installer appears.
 
 ## v0.4 - compatibility
 
