@@ -18,6 +18,7 @@ versioning: [SemVer](https://semver.org/).
 - Termux recipe for on-device Android use (`docs/TERMUX.md`).
 - Incremental retesting: nodes are tested by priority (never tested first, then
   alive, then recently failing); long-dead nodes are retested at most once a day.
+- Process-wide DNS cache for the bounded resolver (hosts repeat across nodes).
 
 ### Planned
 

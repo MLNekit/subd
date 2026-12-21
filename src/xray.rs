@@ -360,17 +360,24 @@ pub fn tcp_open(p: &Proxy, timeout: Duration) -> bool {
 }
 
 /// Resolve a host to an IP with a bounded wait: the system resolver has no
-/// timeout and can block for minutes on dead domains.
+/// timeout and can block for minutes on dead domains. Results are cached for
+/// the lifetime of the process (a sweep resolves the same hosts many times).
 pub fn resolve_ip(host: &str) -> String {
     use std::net::IpAddr;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<String, String>>> = OnceLock::new();
     if let Ok(ip) = host.parse::<IpAddr>() {
         return ip.to_string();
     }
-    let host = host.to_string();
+    let cache = CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    if let Some(ip) = cache.lock().unwrap().get(host) {
+        return ip.clone();
+    }
+    let host_owned = host.to_string();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         use std::net::ToSocketAddrs;
-        let ip = (host.as_str(), 443u16)
+        let ip = (host_owned.as_str(), 443u16)
             .to_socket_addrs()
             .ok()
             .and_then(|mut a| a.next())
@@ -378,5 +385,7 @@ pub fn resolve_ip(host: &str) -> String {
             .unwrap_or_default();
         let _ = tx.send(ip);
     });
-    rx.recv_timeout(Duration::from_secs(3)).unwrap_or_default()
+    let ip = rx.recv_timeout(Duration::from_secs(3)).unwrap_or_default();
+    cache.lock().unwrap().insert(host.to_string(), ip.clone());
+    ip
 }

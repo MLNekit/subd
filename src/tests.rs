@@ -163,6 +163,15 @@ fn metrics_render_from_data_dir() {
 }
 
 #[test]
+fn dns_resolve_is_bounded_and_cached() {
+    assert_eq!(crate::xray::resolve_ip("127.0.0.1"), "127.0.0.1");
+    let a = crate::xray::resolve_ip("localhost");
+    let b = crate::xray::resolve_ip("localhost");
+    assert_eq!(a, b);
+    assert!(!a.is_empty());
+}
+
+#[test]
 fn retest_priority_orders_and_skips_dead() {
     use crate::registry::Entry;
     let now = 1_000_000u64;

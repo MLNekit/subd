@@ -110,7 +110,7 @@ Measured, not assumed:
 
 - [x] incremental checks - retest priorities: never-tested > alive > failing recently >
   long-since-dead (retested at most once a day); keeps the 2-core box free while staying fresh;
-- DNS cache for the entry country lookup (already bounded, still repeated);
+- [x] DNS cache for the entry country lookup (process-wide, bounded resolve);
 - benchmark harness (`cargo bench` or a `--bench` flag) for parse/format/check
   phases;
 - only if measurements justify it: an async resolver or a tokio feature.
