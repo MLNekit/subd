@@ -8,6 +8,8 @@
 
 mod check;
 mod format;
+mod fsutil;
+mod logging;
 mod model;
 mod parse;
 mod registry;
@@ -39,6 +41,12 @@ pub struct Config {
     pub test: TestSettings,
     #[serde(default = "default_interval")]
     pub interval_hours: u64,
+    /// Registry entries untested for this many days are dropped.
+    #[serde(default = "d_keep_days")]
+    pub registry_keep_days: u64,
+    /// Registry entries with at least this many consecutive failures are dropped.
+    #[serde(default = "d_max_fails")]
+    pub registry_max_fails: u32,
     /// Client format routing: format name -> User-Agent substrings.
     #[serde(default = "default_formats")]
     pub formats: std::collections::BTreeMap<String, Vec<String>>,
@@ -99,6 +107,14 @@ fn default_collection() -> String {
 
 fn default_interval() -> u64 {
     12
+}
+
+fn d_keep_days() -> u64 {
+    30
+}
+
+fn d_max_fails() -> u32 {
+    100
 }
 
 fn d_workers() -> usize {
@@ -188,22 +204,120 @@ fn main() {
         "check" => {
             let cfg = load_config(cfg);
             if let Err(e) = check::check(&cfg) {
-                eprintln!("check: {e}");
+                logging::error(&format!("check: {e}"));
                 std::process::exit(1);
             }
         }
         "serve" => serve_cmd(cfg),
         "run" => run(cfg),
+        "validate" => std::process::exit(validate_cmd(cfg)),
         _ => {
-            eprintln!("usage: subd build|check|serve|run [config]");
+            eprintln!("usage: subd build|check|serve|run|validate [config]");
             std::process::exit(2);
         }
     }
 }
 
+static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn stop_requested() -> bool {
+    STOP.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn validate_cmd(path: &str) -> i32 {
+    let cfg = match load_config_result(path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return 1;
+        }
+    };
+    let mut problems = Vec::new();
+    if cfg.sources.is_empty() {
+        problems.push("sources: empty list".to_string());
+    }
+    for s in &cfg.sources {
+        if !s.url.starts_with("http://") && !s.url.starts_with("https://") {
+            problems.push(format!("sources[{}]: url is not http(s)", s.name));
+        }
+    }
+    for k in cfg.formats.keys() {
+        if !matches!(k.as_str(), "json" | "b64" | "clash" | "singbox") {
+            problems.push(format!("formats: unknown format '{k}'"));
+        }
+    }
+    if cfg.services.is_empty() {
+        problems.push("services: empty list".to_string());
+    }
+    if cfg.test.workers == 0 {
+        problems.push("test.workers: must be > 0".to_string());
+    }
+    if let Some(tf) = &cfg.token_file {
+        match std::fs::metadata(tf) {
+            Ok(_md) => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    if _md.permissions().mode() & 0o077 != 0 {
+                        problems.push(format!("token_file {tf}: mode is not 600"));
+                    }
+                }
+            }
+            Err(e) => problems.push(format!("token_file {tf}: {e}")),
+        }
+    }
+    let data = std::path::Path::new(&cfg.data_dir);
+    println!("config:      {path}");
+    println!(
+        "data_dir:    {} (exists: {})",
+        data.display(),
+        data.exists()
+    );
+    println!("listen:      {}", cfg.listen);
+    println!("collection:  {}", cfg.collection);
+    println!("sources:     {}", cfg.sources.len());
+    println!("services:    {}", cfg.services.len());
+    println!(
+        "formats:     {}",
+        cfg.formats.keys().cloned().collect::<Vec<_>>().join(", ")
+    );
+    println!("interval_h:  {}", cfg.interval_hours);
+    println!(
+        "xray_bin:    {} (found: {})",
+        cfg.test.xray_bin,
+        check_binary(&cfg.test.xray_bin)
+    );
+    if problems.is_empty() {
+        println!("result:      OK");
+        0
+    } else {
+        for p in &problems {
+            println!("problem:     {p}");
+        }
+        println!("result:      {} problem(s)", problems.len());
+        1
+    }
+}
+
+fn check_binary(bin: &str) -> bool {
+    if std::path::Path::new(bin).is_absolute() {
+        return std::path::Path::new(bin).exists();
+    }
+    std::env::var_os("PATH")
+        .map(|paths| {
+            std::env::split_paths(&paths)
+                .any(|d| d.join(bin).exists() || d.join(format!("{bin}.exe")).exists())
+        })
+        .unwrap_or(false)
+}
+
 fn load_config(path: &str) -> Config {
-    let raw = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
-    serde_json::from_str(&raw).unwrap_or_else(|e| panic!("bad config {path}: {e}"))
+    load_config_result(path).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn load_config_result(path: &str) -> Result<Config, String> {
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    serde_json::from_str(&raw).map_err(|e| format!("bad config {path}: {e}"))
 }
 
 fn read_token(cfg: &Config) -> Option<String> {
@@ -233,15 +347,24 @@ fn run(cfg_path: &str) {
         formats: cfg.formats.clone(),
     };
     std::thread::spawn(move || server::serve(s_cfg));
-    loop {
+    let _ = ctrlc::set_handler(|| {
+        STOP.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    while !stop_requested() {
         let cfg = load_config(cfg_path);
-        println!("=== cycle {} ===", check::now_iso());
+        logging::info(&format!("=== cycle {} ===", check::now_iso()));
         build(cfg_path);
         if let Err(e) = check::check(&cfg) {
-            eprintln!("check: {e}");
+            logging::error(&format!("check: {e}"));
         }
-        std::thread::sleep(Duration::from_secs(cfg.interval_hours.max(1) * 3600));
+        let secs = cfg.interval_hours.max(1) * 3600;
+        let mut waited = 0;
+        while waited < secs && !stop_requested() {
+            std::thread::sleep(Duration::from_secs(1));
+            waited += 1;
+        }
     }
+    logging::info("stop requested, exiting");
 }
 
 fn fetch(url: &str) -> Result<String, String> {
@@ -259,15 +382,15 @@ fn build(cfg_path: &str) {
         match fetch(&s.url) {
             Ok(body) => {
                 let parsed = parse::parse_source(&body);
-                println!(
+                logging::debug(&format!(
                     "{:<20} {:>5} parsed  ({} bytes)",
                     s.name,
                     parsed.len(),
                     body.len()
-                );
+                ));
                 all.extend(parsed);
             }
-            Err(e) => println!("{:<20} FAILED: {}", s.name, e),
+            Err(e) => logging::warn(&format!("{:<20} FAILED: {}", s.name, e)),
         }
     }
     let total = all.len();
@@ -278,15 +401,15 @@ fn build(cfg_path: &str) {
         .into_iter()
         .filter(|p| seen.insert(p.ident()))
         .collect();
-    println!(
-        "total {} | secure {} | unique {}",
+    logging::info(&format!(
+        "pool: total {} | secure {} | unique {}",
         total,
         secure_count,
         dedup.len()
-    );
+    ));
     let dir = PathBuf::from(&cfg.data_dir);
     std::fs::create_dir_all(&dir).ok();
     let out = dir.join("pool.json");
-    std::fs::write(&out, serde_json::to_string(&dedup).unwrap()).unwrap();
-    println!("written {}", out.display());
+    let _ = fsutil::write_atomic(&out, serde_json::to_string(&dedup).unwrap().as_bytes());
+    logging::debug(&format!("written {}", out.display()));
 }

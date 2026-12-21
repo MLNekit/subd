@@ -239,6 +239,10 @@ pub fn check(cfg: &Config) -> Result<(), String> {
 
     // 3) registry update
     let now = now_iso();
+    let epoch_now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let mut up: Vec<(String, Proxy, Vec<String>, String)> = Vec::new();
     for ((ident, proxy), res) in reachable.iter().zip(results) {
         let e = reg.entries.entry(ident.clone()).or_default();
@@ -246,6 +250,7 @@ pub fn check(cfg: &Config) -> Result<(), String> {
             e.first = now.clone();
         }
         e.last_test = now.clone();
+        e.last_epoch = epoch_now;
         if let Some(cur) = current.get(ident) {
             e.proxy = Some(cur.clone());
             e.last_seen = now.clone();
@@ -303,8 +308,12 @@ pub fn check(cfg: &Config) -> Result<(), String> {
             artifact.len()
         ));
     }
-    std::fs::write(&art_path, serde_json::to_string(&artifact).unwrap())
-        .map_err(|e| e.to_string())?;
+    crate::fsutil::write_atomic(
+        &art_path,
+        serde_json::to_string(&artifact).unwrap().as_bytes(),
+    )
+    .map_err(|e| e.to_string())?;
+    let pruned = reg.prune(cfg.registry_keep_days, cfg.registry_max_fails, epoch_now);
     reg.save(&data.join("registry.json"));
 
     let mut svc = BTreeMap::new();
@@ -322,13 +331,13 @@ pub fn check(cfg: &Config) -> Result<(), String> {
         "services": svc,
         "published": artifact.len(),
         "registry": reg.entries.len(),
+        "pruned": pruned,
         "duration_sec": started.elapsed().as_secs(),
     });
-    std::fs::write(
-        data.join("report.json"),
-        serde_json::to_string_pretty(&report).unwrap(),
-    )
-    .ok();
-    println!("{}", report);
+    let _ = crate::fsutil::write_atomic(
+        &data.join("report.json"),
+        serde_json::to_string_pretty(&report).unwrap().as_bytes(),
+    );
+    crate::logging::info(&report.to_string());
     Ok(())
 }

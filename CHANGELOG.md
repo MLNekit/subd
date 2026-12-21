@@ -8,8 +8,25 @@ versioning: [SemVer](https://semver.org/).
 
 ### Planned
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). First up: atomic artifact write,
-registry schema marker and pruning, graceful shutdown, logging, `subd validate`.
+See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestone: v0.3 (observability:
+`/metrics`, source health, `subd status`, artifact history).
+
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- `subd validate`: checks the config, paths, token file permissions and the Xray
+  binary, prints the effective settings (exit 0/1).
+- Leveled logging via `SUBD_LOG` (`error|warn|info|debug`, default `info`).
+- Graceful shutdown on SIGINT/SIGTERM (`ctrlc`), including the wait between cycles.
+- Registry pruning (`registry_keep_days`, `registry_max_fails`) and a `_schema`
+  marker with a migration hook.
+- `pruned` counter in `report.json`.
+
+### Changed
+
+- All state files (artifact, pool, report, registry) are written atomically
+  (`tmp` + `rename`): a crash never leaves a half-written file.
 
 ## [0.1.0] - 2026-12-21
 

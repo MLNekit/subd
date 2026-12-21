@@ -30,7 +30,7 @@ pub struct ServerCfg {
 pub fn serve(cfg: ServerCfg) {
     let listener = TcpListener::bind(&cfg.listen)
         .unwrap_or_else(|e| panic!("cannot listen on {}: {e}", cfg.listen));
-    println!("listening on {}", cfg.listen);
+    crate::logging::info(&format!("listening on {}", cfg.listen));
     let cfg = Arc::new(cfg);
     for stream in listener.incoming().flatten() {
         let cfg = Arc::clone(&cfg);

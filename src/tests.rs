@@ -135,3 +135,65 @@ fn singbox_skips_xhttp() {
     // selector + direct only: xhttp is not expressible in sing-box
     assert_eq!(v["outbounds"].as_array().unwrap().len(), 2);
 }
+
+#[test]
+fn registry_migrates_old_layout() {
+    let dir = std::env::temp_dir().join("subd_test_reg");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("registry.json");
+    std::fs::write(
+        &path,
+        r#"{"u@h.com:443":{"wins":2,"fails":0},"_geo":{"1.2.3.4":"SE"}}"#,
+    )
+    .unwrap();
+    let reg = crate::registry::Registry::load(&path);
+    assert_eq!(reg.entries.len(), 1);
+    assert_eq!(reg.geo.get("1.2.3.4").map(String::as_str), Some("SE"));
+    reg.save(&path);
+    let raw: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(raw["_schema"], crate::registry::SCHEMA_VERSION);
+    // the saved file loads back with the same content
+    let reg2 = crate::registry::Registry::load(&path);
+    assert_eq!(reg2.entries.len(), 1);
+    assert_eq!(reg2.geo.len(), 1);
+}
+
+#[test]
+fn registry_prunes_dead_and_stale() {
+    let now = 10_000_000u64;
+    let mut reg = crate::registry::Registry::default();
+    let alive = crate::registry::Entry {
+        last_epoch: now - 1000,
+        ..Default::default()
+    };
+    reg.entries.insert("alive".into(), alive);
+    let dead = crate::registry::Entry {
+        fails: 150,
+        last_epoch: now - 1000,
+        ..Default::default()
+    };
+    reg.entries.insert("dead".into(), dead);
+    let stale = crate::registry::Entry {
+        last_epoch: 10,
+        ..Default::default()
+    };
+    reg.entries.insert("stale".into(), stale);
+    let legacy = crate::registry::Entry::default(); // no epoch yet
+    reg.entries.insert("legacy".into(), legacy);
+    let pruned = reg.prune(30, 100, now);
+    assert_eq!(pruned, 2);
+    assert!(reg.entries.contains_key("alive"));
+    assert!(reg.entries.contains_key("legacy"));
+    assert!(!reg.entries.contains_key("dead"));
+    assert!(!reg.entries.contains_key("stale"));
+}
+
+#[test]
+fn atomic_write_round_trip() {
+    let p = std::env::temp_dir().join("subd_atomic_test.json");
+    crate::fsutil::write_atomic(&p, b"hello").unwrap();
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "hello");
+    crate::fsutil::write_atomic(&p, b"world").unwrap();
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "world");
+}

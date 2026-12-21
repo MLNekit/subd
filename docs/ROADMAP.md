@@ -27,23 +27,20 @@ would do them.
 - guards against empty/collapsed sweeps; bounded DNS;
 - Docker image and compose, MIT license, CI, unit tests.
 
-## v0.2 - durability
+## v0.2 - durability (done in 0.2.0)
 
-The current gaps that can lose data or make debugging blind:
-
-1. **Atomic artifact write** - `std::fs::write` can leave a half file if the box
-   dies mid-write; use `tmp` + `rename` like the registry.
-2. **Registry schema marker** - `_schema` field in `registry.json`, migration
-   hook in `Registry::load`, a test with an old-format fixture.
-3. **Registry pruning** - the file grows forever (5 MB after a week of a few
-   thousand nodes). Policy: drop entries dead for N days with fails > M, keep
-   alive ones; configurable, bounded size.
-4. **Graceful shutdown** - SIGTERM should stop the cycle loop and the server
-   (docker stop currently kills mid-sweep; registry is safe, but the sweep is lost).
-5. **Logging** - a tiny leveled logger (`RUST_LOG`-style `error/warn/info/debug`)
-   instead of ad-hoc `println`, one line per stage with counters.
-6. **`subd validate`** - parse the config, check paths and permissions, print the
-   effective settings, exit 0/1.
+- [x] **Atomic artifact write** - `std::fs::write` could leave a half file if the box
+  died mid-write; now `tmp` + `rename` (`fsutil::write_atomic`) for the artifact,
+  the pool, the report and the registry.
+- [x] **Registry schema marker** - `_schema` field in `registry.json`, migration
+  hook in `Registry::load`, tests with an old-format fixture.
+- [x] **Registry pruning** - entries are dropped after `registry_max_fails`
+  consecutive failures or `registry_keep_days` without a test; both configurable.
+- [x] **Graceful shutdown** - SIGINT/SIGTERM (via `ctrlc`) stop the cycle loop,
+  including the wait between cycles.
+- [x] **Logging** - a tiny leveled logger (`SUBD_LOG=error|warn|info|debug`).
+- [x] **`subd validate`** - parses the config, checks paths, token permissions and
+  the xray binary, prints the effective settings, exit 0/1.
 
 ## v0.3 - observability and operations
 

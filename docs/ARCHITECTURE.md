@@ -70,8 +70,9 @@ read (forward compatible).
 `registry.json` entries keep: `proxy`, `first`, `last_seen`, `last_test`,
 `wins`, `fails`, `services`, `latency`, `routing.main_exit`.
 
-Write rules: registry is written atomically (`tmp` + `rename`, mode 600); the
-artifact must never be left half-written (planned: same atomic write).
+Write rules: every state file (registry, artifact, pool, report) is written
+atomically (`tmp` + `rename` via `fsutil::write_atomic`); the registry and token
+files get mode 600 on unix.
 
 ### HTTP API
 

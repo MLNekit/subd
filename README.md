@@ -49,6 +49,7 @@ cp config.example.json config.json   # edit it
 ./target/release/subd serve config.json   # HTTP on the configured listen address
 # or all of it in one long-running process (build + check + serve on an interval):
 ./target/release/subd run config.json
+./target/release/subd validate config.json   # check config, paths, permissions
 ```
 
 ## Configuration (`config.json`)
@@ -67,6 +68,8 @@ cp config.example.json config.json   # edit it
 | `test.check_url` | Cloudflare 204 | baseline reachability URL |
 | `test.main_echo` | `https://ipinfo.io/json` | exit-IP echo service |
 | `interval_hours` | `12` | cycle interval for `run` |
+| `registry_keep_days` | `30` | registry entries untested for this long are pruned |
+| `registry_max_fails` | `100` | registry entries with this many consecutive failures are pruned |
 | `formats` | see example | User-Agent substring → output format routing |
 | `geo_api` | `http://ip-api.com/batch` | IP geolocation endpoint (swap for your own) |
 
@@ -83,6 +86,8 @@ cp config.example.json config.json   # edit it
 
 The format comes from `?target=` first, then from the User-Agent map in `formats`.
 `GET /health` returns `ok`.
+
+Log verbosity: `SUBD_LOG=error|warn|info|debug` (default `info`).
 
 ## Data directory
 
