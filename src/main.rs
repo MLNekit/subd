@@ -16,7 +16,10 @@ use subd::{check, engine, logging, server};
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(String::as_str).unwrap_or("help");
-    let cfg = args.get(2).map(String::as_str).unwrap_or("subd/config.json");
+    let cfg = args
+        .get(2)
+        .map(String::as_str)
+        .unwrap_or("subd/config.json");
     match cmd {
         "build" => engine::build(&load(cfg)),
         "check" => {
@@ -41,9 +44,7 @@ fn main() {
         "status" => print!("{}", engine::status(cfg, &load(cfg))),
         "bench" => print!("{}", engine::bench_report(&load(cfg))),
         _ => {
-            eprintln!(
-                "usage: subd build|check|serve|run|validate|status|bench [config]"
-            );
+            eprintln!("usage: subd build|check|serve|run|validate|status|bench [config]");
             std::process::exit(2);
         }
     }

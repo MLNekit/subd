@@ -136,7 +136,10 @@ pub fn bench_report(cfg: &Config) -> String {
         .and_then(|raw| serde_json::from_str::<Vec<Proxy>>(&raw).ok())
     {
         Some(pool) => bench(&pool),
-        None => format!("no pool at {} - run `subd build` first\n", pool_path.display()),
+        None => format!(
+            "no pool at {} - run `subd build` first\n",
+            pool_path.display()
+        ),
     }
 }
 
@@ -164,7 +167,11 @@ pub fn status(cfg_path: &str, cfg: &Config) -> String {
     ));
     let artifact = data.join(format!("{}.json", cfg.collection));
     match std::fs::metadata(&artifact) {
-        Ok(m) => out.push_str(&format!("artifact: {} ({} bytes)\n", artifact.display(), m.len())),
+        Ok(m) => out.push_str(&format!(
+            "artifact: {} ({} bytes)\n",
+            artifact.display(),
+            m.len()
+        )),
         Err(_) => out.push_str(&format!("artifact: {} missing\n", artifact.display())),
     }
     out
@@ -221,7 +228,11 @@ pub fn validate(path: &str, cfg: &Config) -> i32 {
     }
     let data = std::path::Path::new(&cfg.data_dir);
     println!("config:      {path}");
-    println!("data_dir:    {} (exists: {})", data.display(), data.exists());
+    println!(
+        "data_dir:    {} (exists: {})",
+        data.display(),
+        data.exists()
+    );
     println!("listen:      {}", cfg.listen);
     println!("collection:  {}", cfg.collection);
     println!("sources:     {}", cfg.sources.len());

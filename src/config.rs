@@ -200,11 +200,21 @@ fn default_formats() -> BTreeMap<String, Vec<String>> {
     let mut m = BTreeMap::new();
     m.insert(
         "clash".into(),
-        vec!["clash".into(), "mihomo".into(), "stash".into(), "meta".into()],
+        vec![
+            "clash".into(),
+            "mihomo".into(),
+            "stash".into(),
+            "meta".into(),
+        ],
     );
     m.insert(
         "singbox".into(),
-        vec!["sing-box".into(), "singbox".into(), "sfa/".into(), "sfi/".into()],
+        vec![
+            "sing-box".into(),
+            "singbox".into(),
+            "sfa/".into(),
+            "sfi/".into(),
+        ],
     );
     m.insert("json".into(), vec!["hiddify".into()]);
     m.insert(

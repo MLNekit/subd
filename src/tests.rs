@@ -278,7 +278,8 @@ fn collections_select_sources_by_tag_or_name() {
 
 #[test]
 fn effective_collections_defaults_to_single() {
-    let cfg: crate::config::Config = serde_json::from_str(r#"{"sources":[],"collection":"main"}"#).unwrap();
+    let cfg: crate::config::Config =
+        serde_json::from_str(r#"{"sources":[],"collection":"main"}"#).unwrap();
     let cols = cfg.effective_collections();
     assert_eq!(cols.len(), 1);
     assert_eq!(cols[0].name, "main");
