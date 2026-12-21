@@ -103,6 +103,31 @@ fn clash_yaml_has_valid_indentation() {
 }
 
 #[test]
+fn clash_yaml_emits_empty_containers() {
+    let p = parse::parse_link("vless://u@h.com:443?type=ws&security=tls&path=%2Fw#x").unwrap();
+    let yaml = format::to_clash(&[p]);
+    assert!(yaml.contains("headers: {}"), "yaml:\n{yaml}");
+}
+
+#[test]
+fn vmess_h2_maps_to_http() {
+    let body = r#"{"v":"2","ps":"n","add":"h.com","port":"443","id":"u","aid":"0","net":"h2","path":"/","tls":"tls","sni":"h.com"}"#;
+    let link = format!("vmess://{}", parse::b64_encode(body));
+    let p = parse::parse_link(&link).expect("vmess");
+    assert_eq!(p.network.as_deref(), Some("http"));
+}
+
+#[test]
+fn vless_flow_reaches_xray_outbound() {
+    let p = parse::parse_link("vless://u@h.com:443?security=tls&flow=xtls-rprx-vision#v").unwrap();
+    let ob = crate::xray::outbound(&p).expect("outbound");
+    assert_eq!(
+        ob["settings"]["vnext"][0]["users"][0]["flow"],
+        "xtls-rprx-vision"
+    );
+}
+
+#[test]
 fn singbox_skips_xhttp() {
     let p = parse::parse_link(VLESS).unwrap();
     let doc = format::to_singbox(&[p]);

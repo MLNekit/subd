@@ -83,9 +83,9 @@ artifact must never be left half-written (planned: same atomic write).
 | `GET /share/<name>` | same |
 
 Format negotiation: `?target=json|b64|clash|singbox` (aliases normalized),
-otherwise the first `formats` entry whose UA substring matches, otherwise `b64`.
-`token_file`, when configured, makes `?token=` mandatory (constant string compare,
-mismatch answers 404 - the same as an unknown name).
+otherwise the first `formats` entry (map key order) whose UA substring matches,
+otherwise `b64`. `token_file`, when configured, makes `?token=` mandatory (exact
+string compare, mismatch answers 404 - the same as an unknown name).
 
 **Compatibility promise:** the public URL shape `/share/col/<name>?token=…` is the
 contract with clients. It must keep working across versions; new formats and

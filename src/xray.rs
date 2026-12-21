@@ -48,9 +48,13 @@ pub fn outbound(p: &Proxy) -> Option<Value> {
     let mut out = json!({ "tag": "proxy", "protocol": p.kind });
     match p.kind.as_str() {
         "vless" => {
+            let mut user = json!({"id": p.uuid.clone().unwrap_or_default(), "encryption": "none"});
+            if let Some(flow) = &p.flow {
+                user["flow"] = json!(flow);
+            }
             out["settings"] = json!({"vnext": [{
                 "address": p.server, "port": p.port,
-                "users": [{"id": p.uuid.clone().unwrap_or_default(), "encryption": "none"}]
+                "users": [user]
             }]});
         }
         "vmess" => {
@@ -64,10 +68,14 @@ pub fn outbound(p: &Proxy) -> Option<Value> {
             }]});
         }
         "trojan" => {
-            out["settings"] = json!({"servers": [{
+            let mut srv = json!({
                 "address": p.server, "port": p.port,
                 "password": p.password.clone().unwrap_or_default()
-            }]});
+            });
+            if let Some(flow) = &p.flow {
+                srv["flow"] = json!(flow);
+            }
+            out["settings"] = json!({"servers": [srv]});
         }
         "ss" => {
             out["protocol"] = json!("shadowsocks");

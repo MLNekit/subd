@@ -239,6 +239,12 @@ fn emit(v: &Value, indent: usize, out: &mut String) {
         Value::Object(m) => {
             for (k, val) in m {
                 match val {
+                    Value::Object(inner) if inner.is_empty() => {
+                        out.push_str(&format!("{}{}: {{}}\n", pad, k))
+                    }
+                    Value::Array(inner) if inner.is_empty() => {
+                        out.push_str(&format!("{}{}: []\n", pad, k))
+                    }
                     Value::Object(_) | Value::Array(_) => {
                         out.push_str(&format!("{}{}:\n", pad, k));
                         emit(val, indent + 2, out);
@@ -250,6 +256,8 @@ fn emit(v: &Value, indent: usize, out: &mut String) {
         Value::Array(items) => {
             for item in items {
                 match item {
+                    Value::Object(m) if m.is_empty() => out.push_str(&format!("{}- {{}}\n", pad)),
+                    Value::Array(a) if a.is_empty() => out.push_str(&format!("{}- []\n", pad)),
                     Value::Object(_) => {
                         let mut inner = String::new();
                         emit(item, indent + 2, &mut inner);
@@ -382,6 +390,17 @@ fn clash_proxy(p: &Proxy) -> Option<Value> {
                     "grpc-opts".into(),
                     json!({"grpc-service-name": g.service_name}),
                 );
+            }
+        }
+        "xhttp" => {
+            if let Some(x) = &p.xhttp {
+                let mut xo = Map::new();
+                xo.insert("path".into(), json!(x.path));
+                xo.insert("mode".into(), json!(x.mode));
+                if let Some(h) = &x.host {
+                    xo.insert("host".into(), json!(h));
+                }
+                m.insert("xhttp-opts".into(), Value::Object(xo));
             }
         }
         _ => {}

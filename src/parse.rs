@@ -202,7 +202,11 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                         .or_else(|| x.as_u64().map(|n| n.to_string()))
                 })
                 .and_then(|s| s.parse::<u16>().ok())?;
-            let net = s("net");
+            let net = match s("net").as_str() {
+                "" => "tcp".to_string(),
+                "h2" => "http".to_string(),
+                other => other.to_string(),
+            };
             let mut proxy = Proxy {
                 kind: "vmess".into(),
                 server: s("add"),
@@ -215,11 +219,7 @@ pub fn parse_link(line: &str) -> Option<Proxy> {
                 } else {
                     s("scy")
                 }),
-                network: Some(if net.is_empty() {
-                    "tcp".into()
-                } else {
-                    net.clone()
-                }),
+                network: Some(net),
                 tls: s("tls") == "tls",
                 sni: None,
                 alpn: vec![],
