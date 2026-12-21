@@ -120,7 +120,7 @@ Measured, not assumed:
 - [x] Data formats frozen with migrations and a compatibility test (`tests/fixtures/`);
 - [x] HTTP API documented as stable (ARCHITECTURE, compatibility promise);
 - [x] packaging: `cargo install subd`, multi-arch Docker build documented (amd64/arm64),
-  `rust-toolchain.toml`; publishing images remains a release task;
+  `rust-toolchain.toml`; published multi-arch image `mlnekit/subd:1.0.0`;
 - [x] complete documentation pass (README, ARCHITECTURE, DESIGN in sync).
 
 ## Explicit non-goals

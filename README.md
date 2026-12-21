@@ -57,7 +57,7 @@ cp config.example.json config.json   # edit it
 
 | Where | How |
 |---|---|
-| Docker | `docker compose up -d --build` (multi-arch image: `docker buildx build --platform linux/amd64,linux/arm64 .`) |
+| Docker | `docker compose up -d --build`; published multi-arch image: `mlnekit/subd:1.0.0` (linux/amd64, linux/arm64) |
 | Any OS with Rust | `cargo install --path .` |
 | Linux | systemd unit: `deploy/subd.service` |
 | macOS | `cargo install --path .`, run it as a launchd agent (a plist example is planned) |
