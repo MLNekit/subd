@@ -4,7 +4,7 @@
 //! service. Nodes that vanished from the sources but still work are kept
 //! through the registry ("memory") and merged into the artifact.
 
-use crate::Config;
+use crate::config::Config;
 use crate::model::Proxy;
 use crate::registry::{Entry, Registry};
 use crate::xray::{self, TestCfg};

@@ -179,7 +179,7 @@ fn legacy_artifact_still_parses() {
 #[test]
 fn bench_reports_every_phase() {
     let p = parse::parse_link(VLESS).unwrap();
-    let out = crate::bench(&[p]);
+    let out = crate::engine::bench(&[p]);
     for key in [
         "parse",
         "format b64",
@@ -236,8 +236,8 @@ fn retest_priority_orders_and_skips_dead() {
 
 #[test]
 fn collections_select_sources_by_tag_or_name() {
-    use crate::CollectionCfg;
-    use crate::Source;
+    use crate::config::CollectionCfg;
+    use crate::config::Source;
     let sources = vec![
         Source {
             name: "agg-a".into(),
@@ -278,11 +278,11 @@ fn collections_select_sources_by_tag_or_name() {
 
 #[test]
 fn effective_collections_defaults_to_single() {
-    let cfg: crate::Config = serde_json::from_str(r#"{"sources":[],"collection":"main"}"#).unwrap();
+    let cfg: crate::config::Config = serde_json::from_str(r#"{"sources":[],"collection":"main"}"#).unwrap();
     let cols = cfg.effective_collections();
     assert_eq!(cols.len(), 1);
     assert_eq!(cols[0].name, "main");
-    let cfg2: crate::Config = serde_json::from_str(
+    let cfg2: crate::config::Config = serde_json::from_str(
         r#"{"sources":[],"collections":[{"name":"a"},{"name":"b","tags":["wl"]}]}"#,
     )
     .unwrap();

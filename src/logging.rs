@@ -12,6 +12,24 @@ pub enum Level {
 }
 
 static LEVEL: OnceLock<Level> = OnceLock::new();
+static BUFFER: OnceLock<std::sync::Mutex<std::collections::VecDeque<String>>> = OnceLock::new();
+const BUFFER_MAX: usize = 500;
+
+/// Keep the last log lines in memory (for the embedded engine in the UI).
+pub fn enable_buffer() {
+    BUFFER.get_or_init(|| std::sync::Mutex::new(std::collections::VecDeque::new()));
+}
+
+/// The most recent `n` log lines, oldest first.
+pub fn recent(n: usize) -> Vec<String> {
+    BUFFER
+        .get()
+        .map(|b| {
+            let b = b.lock().unwrap();
+            b.iter().rev().take(n).rev().cloned().collect()
+        })
+        .unwrap_or_default()
+}
 
 fn level() -> Level {
     *LEVEL.get_or_init(|| {
@@ -39,7 +57,15 @@ fn tag(l: Level) -> &'static str {
 
 pub fn log(l: Level, msg: &str) {
     if l <= level() {
-        println!("[{}] {}", tag(l), msg);
+        let line = format!("[{}] {}", tag(l), msg);
+        if let Some(buf) = BUFFER.get() {
+            let mut b = buf.lock().unwrap();
+            if b.len() >= BUFFER_MAX {
+                b.pop_front();
+            }
+            b.push_back(line.clone());
+        }
+        println!("{line}");
     }
 }
 
