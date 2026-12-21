@@ -69,10 +69,10 @@
 <main>
   <section>
     <h2>Расположение</h2>
-    <div class="row"><label>Конфиг</label><input id="cfg-path" class="path" type="text"></div>
-    <div class="row" style="margin-top:8px"><label>Данные</label><input id="data-dir" class="path" type="text"></div>
-    <div class="row" style="margin-top:8px"><label>Бинарь subd</label><input id="subd-bin" class="path" type="text"></div>
-    <div class="row" style="margin-top:8px"><label>Лог движка</label><input id="log-path" class="path" type="text"></div>
+    <div class="row"><label>Конфиг</label><input id="cfg-path" class="path" type="text"><button data-pick="cfg-path" data-kind="file">…</button></div>
+    <div class="row" style="margin-top:8px"><label>Данные</label><input id="data-dir" class="path" type="text"><button data-pick="data-dir" data-kind="dir">…</button></div>
+    <div class="row" style="margin-top:8px"><label>Бинарь subd</label><input id="subd-bin" class="path" type="text"><button data-pick="subd-bin" data-kind="file">…</button></div>
+    <div class="row" style="margin-top:8px"><label>Лог движка</label><input id="log-path" class="path" type="text"><button data-pick="log-path" data-kind="file">…</button></div>
   </section>
 
   <section>
@@ -121,6 +121,22 @@ for (const f of fields) {
   $(f).addEventListener("change", () => store.setItem(f, $(f).value));
 }
 
+document.querySelectorAll("button[data-pick]").forEach((btn) => {
+  btn.onclick = async () => {
+    const target = btn.dataset.pick;
+    try {
+      const picked = await window.__TAURI__.dialog.open({
+        multiple: false,
+        directory: btn.dataset.kind === "dir",
+      });
+      if (picked) {
+        $(target).value = picked;
+        store.setItem(target, picked);
+      }
+    } catch (e) { toast("Диалог недоступен: " + e, "bad"); }
+  };
+});
+
 let cfg = null;
 let toastTimer = null;
 function toast(msg, cls) {
@@ -158,8 +174,14 @@ async function loadConfig() {
     $("save-state").textContent = "";
     toast("Конфиг прочитан", "ok");
   } catch (e) {
-    $("save-state").textContent = "не прочитался";
+    $("save-state").innerHTML = 'не прочитался <button id="btn-create">Создать конфиг</button>';
     $("save-state").className = "hint bad";
+    $("btn-create").onclick = async () => {
+      try {
+        await invoke("ensure_config", { path: $("cfg-path").value });
+        await loadConfig();
+      } catch (err) { toast("Не создался: " + err, "bad"); }
+    };
     toast("Конфиг не прочитался: " + e, "bad");
   }
 }

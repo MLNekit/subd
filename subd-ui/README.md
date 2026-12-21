@@ -46,3 +46,25 @@ On a tag push CI (`ui-bundle` job) builds the bundles on every OS and attaches
 them to the GitHub release. Release `v1.0.0` contains: `subd_1.0.0_x64_en-US.msi`,
 `subd_1.0.0_x64-setup.exe`, `subd_1.0.0_aarch64.dmg`, `subd_aarch64.app.tar.gz`,
 `subd_1.0.0_amd64.deb`, `subd-1.0.0-1.x86_64.rpm`, `subd_1.0.0_amd64.AppImage`.
+
+## Android
+
+Requirements (verified): JDK 21, Android SDK (platform-tools, platform 35,
+build-tools 35.0.0), NDK 30, Rust targets `aarch64-linux-android` (plus the
+others via `rustup target add`), and `cargo` on `PATH` (the Gradle plugin looks
+for `cargo.bat` on Windows - a one-line shim forwarding to `cargo.exe` fixes it).
+
+```powershell
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:NDK_HOME = "$env:ANDROID_HOME\ndk\30.0.16248370"
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
+cd subd-ui/src-tauri
+cargo tauri android init
+cargo tauri android build --apk --debug --target aarch64
+```
+
+The APK lands in `src-tauri/gen/android/app/build/outputs/apk/`. Only the ABIs
+listed in `abiList` (Gradle property) are built; set `abiList=arm64-v8a` to keep
+it short. On Android the UI works, but starting the engine needs an embedded
+core (planned) - the app cannot spawn the `subd` binary there.
+

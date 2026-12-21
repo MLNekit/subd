@@ -36,6 +36,24 @@ fn read_config(path: String) -> Result<Value, String> {
     serde_json::from_str(&raw).map_err(|e| e.to_string())
 }
 
+/// Write a minimal default config when the file does not exist yet.
+#[tauri::command]
+fn ensure_config(path: String) -> Result<Value, String> {
+    if let Ok(existing) = read_config(path.clone()) {
+        return Ok(existing);
+    }
+    let cfg = serde_json::json!({
+        "data_dir": "subd/data",
+        "listen": "127.0.0.1:18081",
+        "token_file": null,
+        "collection": "all-open-whitelist",
+        "interval_hours": 4,
+        "sources": []
+    });
+    save_config(path, cfg.clone())?;
+    Ok(cfg)
+}
+
 #[tauri::command]
 fn save_config(path: String, config: Value) -> Result<(), String> {
     if Path::new(&path).exists() {
@@ -115,13 +133,16 @@ fn tail_log(path: String, lines: usize) -> Vec<String> {
         .collect()
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(Engine(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             status,
             read_config,
+            ensure_config,
             save_config,
             start_engine,
             stop_engine,
