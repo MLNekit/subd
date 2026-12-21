@@ -1,5 +1,7 @@
 # subd
 
+[![ci](https://github.com/MLNekit/subd/actions/workflows/ci.yml/badge.svg)](https://github.com/MLNekit/subd/actions/workflows/ci.yml)
+
 Self-hosted subscription service for a VPN proxy pool. **One binary, one config, one data directory.**
 
 `subd` aggregates public proxy-subscription sources, drops duplicates and plaintext junk,
