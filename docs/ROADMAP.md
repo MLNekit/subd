@@ -111,8 +111,8 @@ Measured, not assumed:
 - [x] incremental checks - retest priorities: never-tested > alive > failing recently >
   long-since-dead (retested at most once a day); keeps the 2-core box free while staying fresh;
 - [x] DNS cache for the entry country lookup (process-wide, bounded resolve);
-- benchmark harness (`cargo bench` or a `--bench` flag) for parse/format/check
-  phases;
+- [x] benchmark harness: `subd bench [config]` measures parse/format/check-local/naming
+  on the real pool (release: 25/29/89/46/31/2.8 ms for 6183 nodes);
 - only if measurements justify it: an async resolver or a tokio feature.
 
 ## v1.0 - contract freeze

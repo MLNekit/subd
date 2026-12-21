@@ -163,6 +163,22 @@ fn metrics_render_from_data_dir() {
 }
 
 #[test]
+fn bench_reports_every_phase() {
+    let p = parse::parse_link(VLESS).unwrap();
+    let out = crate::bench(&[p]);
+    for key in [
+        "parse",
+        "format b64",
+        "format clash",
+        "format singbox",
+        "check local",
+        "naming",
+    ] {
+        assert!(out.contains(key), "missing {key} in:\n{out}");
+    }
+}
+
+#[test]
 fn dns_resolve_is_bounded_and_cached() {
     assert_eq!(crate::xray::resolve_ip("127.0.0.1"), "127.0.0.1");
     let a = crate::xray::resolve_ip("localhost");

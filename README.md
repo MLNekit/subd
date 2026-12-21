@@ -50,6 +50,7 @@ cp config.example.json config.json   # edit it
 # or all of it in one long-running process (build + check + serve on an interval):
 ./target/release/subd run config.json
 ./target/release/subd validate config.json   # check config, paths, permissions
+./target/release/subd bench config.json      # per-phase timings on the current pool
 ```
 
 ## Install

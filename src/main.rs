@@ -270,6 +270,7 @@ fn main() {
         "run" => run(cfg),
         "validate" => std::process::exit(validate_cmd(cfg)),
         "status" => status_cmd(cfg),
+        "bench" => bench_cmd(cfg),
         _ => {
             eprintln!("usage: subd build|check|serve|run|validate [config]");
             std::process::exit(2);
@@ -281,6 +282,95 @@ static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 
 pub fn stop_requested() -> bool {
     STOP.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn bench_cmd(cfg_path: &str) {
+    let cfg = load_config(cfg_path);
+    let pool_path = std::path::Path::new(&cfg.data_dir).join("pool.json");
+    let pool: Vec<Proxy> = match std::fs::read_to_string(&pool_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+    {
+        Some(p) => p,
+        None => {
+            logging::error(&format!(
+                "no pool at {} - run `subd build` first",
+                pool_path.display()
+            ));
+            std::process::exit(1);
+        }
+    };
+    print!("{}", bench(&pool));
+}
+
+/// Measure the local (non-network) cost of each phase on a pool.
+pub fn bench(pool: &[Proxy]) -> String {
+    use std::hint::black_box;
+    use std::time::Instant;
+    let iters = 5u32;
+    let mut out = String::new();
+    let n = pool.len();
+
+    let links = format::to_links(pool);
+    let source = parse::b64_encode(&links);
+    let t = Instant::now();
+    for _ in 0..iters {
+        black_box(parse::parse_source(black_box(&source)));
+    }
+    out.push_str(&format!(
+        "parse     {:>5} links   {:>8.1} ms/iter\n",
+        n,
+        t.elapsed().as_secs_f64() * 1000.0 / iters as f64
+    ));
+
+    let t = Instant::now();
+    for _ in 0..iters {
+        black_box(format::to_b64(black_box(pool)));
+    }
+    out.push_str(&format!(
+        "format b64          {:>8.1} ms/iter\n",
+        t.elapsed().as_secs_f64() * 1000.0 / iters as f64
+    ));
+    let t = Instant::now();
+    for _ in 0..iters {
+        black_box(format::to_clash(black_box(pool)));
+    }
+    out.push_str(&format!(
+        "format clash        {:>8.1} ms/iter\n",
+        t.elapsed().as_secs_f64() * 1000.0 / iters as f64
+    ));
+    let t = Instant::now();
+    for _ in 0..iters {
+        black_box(format::to_singbox(black_box(pool)));
+    }
+    out.push_str(&format!(
+        "format singbox     {:>8.1} ms/iter\n",
+        t.elapsed().as_secs_f64() * 1000.0 / iters as f64
+    ));
+
+    let t = Instant::now();
+    for _ in 0..iters {
+        for p in pool {
+            black_box(xray::config(black_box(p), 10000));
+        }
+    }
+    out.push_str(&format!(
+        "check local         {:>8.1} ms/iter  (xray outbound per node)\n",
+        t.elapsed().as_secs_f64() * 1000.0 / iters as f64
+    ));
+
+    let svc = vec!["YouTube".to_string()];
+    let t = Instant::now();
+    for _ in 0..iters {
+        for p in pool {
+            black_box(check::display_name(black_box(p), &svc, 11, "SE", "NL"));
+        }
+    }
+    out.push_str(&format!(
+        "naming              {:>8.1} ms/iter\n",
+        t.elapsed().as_secs_f64() * 1000.0 / iters as f64
+    ));
+    out
 }
 
 fn status_cmd(cfg_path: &str) {

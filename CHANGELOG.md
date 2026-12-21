@@ -19,6 +19,8 @@ versioning: [SemVer](https://semver.org/).
 - Incremental retesting: nodes are tested by priority (never tested first, then
   alive, then recently failing); long-dead nodes are retested at most once a day.
 - Process-wide DNS cache for the bounded resolver (hosts repeat across nodes).
+- `subd bench [config]`: per-phase timings (parse, formats, Xray outbound config,
+  naming) on the real pool.
 
 ### Planned
 
