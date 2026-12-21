@@ -69,9 +69,26 @@ would do them.
 - Per-source tags and multiple collections (one process, several artifacts).
 - Subscription formats as *inputs*: Clash YAML and JSON proxy lists (today only
   link lists appear in the sources).
-- **Android, on-device use**: document running `subd` under Termux so a phone
+- [x] **Android, on-device use**: document running `subd` under Termux so a phone
   can serve `http://127.0.0.1:18081/...` to its own VPN client (no server
-  needed). Cheap: a recipe plus caveats about battery/background limits.
+  needed). Recipe: [TERMUX.md](TERMUX.md).
+
+## Platforms and packaging
+
+One portable codebase (no arch-specific code); the platform work is the service
+wrapper, packaging and the build matrix. External dependencies (Xray, curl)
+exist for all of these targets.
+
+| OS | amd64 | arm64 | "standalone app" | "as a package" |
+|---|---|---|---|---|
+| Linux | yes | yes | systemd unit (`deploy/`) | Docker image, `cargo install`, `.deb`/`.rpm` (planned) |
+| macOS | yes (Intel) | yes (Apple Silicon) | launchd plist (planned) | Homebrew formula (planned), `cargo install` |
+| Windows | yes | yes (ARM) | NSSM service (`deploy/`), later native `subd service` | zip + `cargo install`, winget/choco (planned) |
+| Android | - | arm64 | Termux recipe ([TERMUX.md](TERMUX.md)) | APK via the separate `subd-android` app project |
+
+Cross checks in CI (`cargo check --target ...`) prove the code compiles for
+every target; native jobs build and test it. Docker images are built
+multi-arch (`linux/amd64`, `linux/arm64`) with `docker buildx`.
 
 ## Companion apps (separate repositories)
 

@@ -32,6 +32,10 @@
 
 ## Быстрый старт
 
+Платформы: Linux/macOS/Windows (`x86_64` и `arm64`), Android через Termux.
+Установка: Docker, `cargo install --path .`, systemd-служба или NSSM на Windows
+(см. `deploy/`), рецепт для Termux — `docs/TERMUX.md`.
+
 ```sh
 cargo build --release
 cp config.example.json config.json   # и поправить

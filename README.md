@@ -52,6 +52,20 @@ cp config.example.json config.json   # edit it
 ./target/release/subd validate config.json   # check config, paths, permissions
 ```
 
+## Install
+
+| Where | How |
+|---|---|
+| Docker | `docker compose up -d --build` (multi-arch image: `docker buildx build --platform linux/amd64,linux/arm64 .`) |
+| Any OS with Rust | `cargo install --path .` |
+| Linux | systemd unit: `deploy/subd.service` |
+| macOS | `cargo install --path .`, run it as a launchd agent (a plist example is planned) |
+| Windows | NSSM service recipe: `deploy/README.md` |
+| Android | Termux recipe: `docs/TERMUX.md` (serves to `127.0.0.1` for the VPN client) |
+
+Supported targets: `x86_64`/`aarch64` on Linux, macOS, Windows; `arm64` on
+Android. CI checks every target and builds natively on Linux/macOS/Windows.
+
 ## Configuration (`config.json`)
 
 | Key | Default | Meaning |
