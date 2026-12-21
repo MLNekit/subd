@@ -163,6 +163,37 @@ fn metrics_render_from_data_dir() {
 }
 
 #[test]
+fn artifact_history_rotation() {
+    assert_eq!(
+        crate::check::history_name("col", "2026-12-21T15:04:05Z"),
+        "col.2026-12-21T15-04-05Z.json"
+    );
+    let dir = std::env::temp_dir().join("subd_test_history");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("col.json"), "current").unwrap();
+    std::fs::write(dir.join("report.json"), "{}").unwrap();
+    for i in 0..10 {
+        std::fs::write(
+            dir.join(format!("col.2026-12-{:02}T00-00-00Z.json", i + 1)),
+            "x",
+        )
+        .unwrap();
+    }
+    crate::check::prune_history(&dir, "col", 3);
+    let left: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    // newest 3 history files survive; current artifact and unrelated files are untouched
+    assert_eq!(left.iter().filter(|n| n.starts_with("col.2026")).count(), 3);
+    assert!(left.contains(&"col.json".to_string()));
+    assert!(left.contains(&"report.json".to_string()));
+    assert!(left.contains(&"col.2026-12-10T00-00-00Z.json".to_string()));
+}
+
+#[test]
 fn registry_migrates_old_layout() {
     let dir = std::env::temp_dir().join("subd_test_reg");
     std::fs::create_dir_all(&dir).unwrap();

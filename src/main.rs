@@ -48,6 +48,9 @@ pub struct Config {
     /// Registry entries with at least this many consecutive failures are dropped.
     #[serde(default = "d_max_fails")]
     pub registry_max_fails: u32,
+    /// How many previous artifacts to keep as `<collection>.<stamp>.json` (0 = off).
+    #[serde(default = "d_history")]
+    pub artifact_history: usize,
     /// Client format routing: format name -> User-Agent substrings.
     #[serde(default = "default_formats")]
     pub formats: std::collections::BTreeMap<String, Vec<String>>,
@@ -116,6 +119,10 @@ fn d_keep_days() -> u64 {
 
 fn d_max_fails() -> u32 {
     100
+}
+
+fn d_history() -> usize {
+    20
 }
 
 fn d_workers() -> usize {

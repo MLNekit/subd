@@ -42,17 +42,17 @@ would do them.
 - [x] **`subd validate`** - parses the config, checks paths, token permissions and
   the xray binary, prints the effective settings, exit 0/1.
 
-## v0.3 - observability and operations
+## v0.3 - observability and operations (done in 0.3.0)
 
 - [x] **`/metrics`** - Prometheus text format: pool size, up, per-service counts,
   sweep duration, last sweep timestamp, source yields. Cheap and matches the
   existing monitoring stack around it.
-- **Source health in `report.json`** - per source: parsed, unique-contributed,
+- [x] **Source health in `report.json`** - per source: parsed, unique-contributed,
   failed. Answers "which source went silent".
-- **`subd status`** - last report + registry summary for a human.
-- **Artifact history** - keep the last N artifacts (`<name>.<timestamp>.json`)
+- [x] **`subd status`** - last report + registry summary for a human.
+- [x] **Artifact history** - keep the last N artifacts (`<name>.<timestamp>.json`)
   so a bad publish can be inspected/rolled back.
-- **systemd unit example** and a non-Docker deployment in the README.
+- [x] **systemd unit example** and a non-Docker deployment in the README.
 - **Windows service mode** - `subd service install|uninstall|run` (native via the
   `windows-service` crate, or NSSM documented as the zero-code alternative):
   the service runs `subd run`, so any proxy client can point at
@@ -69,6 +69,19 @@ would do them.
 - Per-source tags and multiple collections (one process, several artifacts).
 - Subscription formats as *inputs*: Clash YAML and JSON proxy lists (today only
   link lists appear in the sources).
+- **Android, on-device use**: document running `subd` under Termux so a phone
+  can serve `http://127.0.0.1:18081/...` to its own VPN client (no server
+  needed). Cheap: a recipe plus caveats about battery/background limits.
+
+## Companion apps (separate repositories)
+
+A client application is a different product from the service; the repo split
+rule is: same repo while it is a module, new repo once it is an app.
+
+- **Android client** (`subd-android`): Kotlin + Compose UI, import the
+  subscription URL, `VpnService` + embedded core (libXray / sing-box), per-app
+  routing. Weeks of work - only when wanted.
+- **Windows tray/installer**: only if the NSSM service recipe is not enough.
 
 ## v0.5 - performance
 

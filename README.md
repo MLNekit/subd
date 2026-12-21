@@ -70,6 +70,7 @@ cp config.example.json config.json   # edit it
 | `interval_hours` | `12` | cycle interval for `run` |
 | `registry_keep_days` | `30` | registry entries untested for this long are pruned |
 | `registry_max_fails` | `100` | registry entries with this many consecutive failures are pruned |
+| `artifact_history` | `20` | previous artifacts kept as `<collection>.<stamp>.json` (0 = off) |
 | `formats` | see example | User-Agent substring → output format routing |
 | `geo_api` | `http://ip-api.com/batch` | IP geolocation endpoint (swap for your own) |
 

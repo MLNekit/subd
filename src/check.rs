@@ -179,6 +179,33 @@ pub fn now_iso() -> String {
     )
 }
 
+pub fn history_name(collection: &str, iso: &str) -> String {
+    format!("{}.{}.json", collection, iso.replace(':', "-"))
+}
+
+/// Keep at most `keep` historical artifacts (`<collection>.<stamp>.json`).
+pub fn prune_history(data: &Path, collection: &str, keep: usize) {
+    let Ok(rd) = std::fs::read_dir(data) else {
+        return;
+    };
+    let prefix = format!("{collection}.");
+    let current = format!("{collection}.json");
+    let mut files: Vec<std::path::PathBuf> = rd
+        .flatten()
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().to_string();
+            n != current && n.starts_with(&prefix) && n.ends_with(".json")
+        })
+        .map(|e| e.path())
+        .collect();
+    files.sort();
+    if files.len() > keep {
+        for f in &files[..files.len() - keep] {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+}
+
 pub fn check(cfg: &Config) -> Result<(), String> {
     let data = Path::new(&cfg.data_dir);
     let started = Instant::now();
@@ -308,6 +335,11 @@ pub fn check(cfg: &Config) -> Result<(), String> {
             artifact.len()
         ));
     }
+    if cfg.artifact_history > 0 && art_path.exists() {
+        let hist = data.join(history_name(&cfg.collection, &now));
+        let _ = std::fs::copy(&art_path, &hist);
+        prune_history(data, &cfg.collection, cfg.artifact_history);
+    }
     crate::fsutil::write_atomic(
         &art_path,
         serde_json::to_string(&artifact).unwrap().as_bytes(),
@@ -322,6 +354,22 @@ pub fn check(cfg: &Config) -> Result<(), String> {
             *svc.entry(s.clone()).or_insert(0u32) += 1;
         }
     }
+    let sources_summary = std::fs::read_to_string(data.join("sources.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .map(|v| {
+            let list = v
+                .get("sources")
+                .and_then(|s| s.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let failed = list
+                .iter()
+                .filter(|s| s.get("failed").and_then(|f| f.as_bool()).unwrap_or(false))
+                .count();
+            json!({"total": list.len(), "failed": failed})
+        })
+        .unwrap_or(json!(null));
     let report = json!({
         "checked_at": now,
         "checked_at_epoch": epoch_now,
@@ -330,6 +378,7 @@ pub fn check(cfg: &Config) -> Result<(), String> {
         "tested": reachable.len(),
         "up": up.len(),
         "services": svc,
+        "sources": sources_summary,
         "published": artifact.len(),
         "registry": reg.entries.len(),
         "pruned": pruned,

@@ -6,16 +6,22 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Planned
+
+See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestone: v0.4 (compatibility).
+
+## [0.3.0] - 2026-12-21
+
 ### Added
 
 - `GET /metrics`: Prometheus text with pool/up node counts, per-service counts,
   sweep duration and timestamp, and per-source yields (from the new
   `sources.json` sidecar written by `build`).
-
-### Planned
-
-See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestone: v0.3 (observability:
-source health, `subd status`, artifact history, service examples).
+- `subd status`: last sweep report, registry and artifact summary.
+- Artifact history: the previous artifact is kept as `<collection>.<stamp>.json`
+  (`artifact_history`, default 20) so a bad publish can be inspected/rolled back.
+- Source health summary in `report.json`.
+- `deploy/`: systemd unit and a Windows (NSSM) service recipe.
 
 ## [0.2.0] - 2026-12-21
 
