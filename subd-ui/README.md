@@ -31,8 +31,9 @@ The fields default to `subd/config.json`, `subd/data`, binary `subd` and log
 ```sh
 cargo install tauri-cli --version "^2"
 cd subd-ui/src-tauri
-cargo tauri build       # bundle.active must be enabled in tauri.conf.json
+cargo tauri icon icons/icon.png   # generates every icon format
+cargo tauri build                # deb/rpm/AppImage, dmg/app, msi/nsis per OS
 ```
 
-Bundles (`deb`, `rpm`, `AppImage`, `dmg`, `msi`, `nsis`) need platform tooling
-and icons for every format (`cargo tauri icon icons/icon.png`).
+Bundles are produced for the host OS only - Linux bundles on Linux, `.dmg`/`.app`
+on macOS, `.msi`/`.exe` (NSIS) on Windows; CI can run the matrix.
