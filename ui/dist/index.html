@@ -71,7 +71,6 @@
     <h2>Расположение</h2>
     <div class="row"><label>Конфиг</label><input id="cfg-path" class="path" type="text"><button data-pick="cfg-path" data-kind="file">…</button></div>
     <div class="row" style="margin-top:8px"><label>Данные</label><input id="data-dir" class="path" type="text"><button data-pick="data-dir" data-kind="dir">…</button></div>
-    <div class="row" style="margin-top:8px"><label>Бинарь subd</label><input id="subd-bin" class="path" type="text"><button data-pick="subd-bin" data-kind="file">…</button></div>
     <div class="row" style="margin-top:8px"><label>Лог движка</label><input id="log-path" class="path" type="text"><button data-pick="log-path" data-kind="file">…</button></div>
   </section>
 
@@ -113,9 +112,9 @@ const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
 const $ = (id) => document.getElementById(id);
 const store = window.localStorage;
 
-const fields = ["cfg-path", "data-dir", "subd-bin", "log-path"];
+const fields = ["cfg-path", "data-dir", "log-path"];
 const defaults = { "cfg-path": "subd/config.json", "data-dir": "subd/data",
-                   "subd-bin": "subd", "log-path": "subd/data/engine.log" };
+                   "log-path": "subd/data/engine.log" };
 for (const f of fields) {
   $(f).value = store.getItem(f) || defaults[f];
   $(f).addEventListener("change", () => store.setItem(f, $(f).value));
@@ -234,9 +233,7 @@ async function refreshStatus() {
 
 async function startEngine() {
   try {
-    toast(await invoke("start_engine", { subdBin: $("subd-bin").value,
-                                         config: $("cfg-path").value,
-                                         log: $("log-path").value }), "ok");
+    toast(await invoke("start_engine", { config: $("cfg-path").value }), "ok");
   } catch (e) { toast("Не запустился: " + e, "bad"); }
   refreshStatus();
 }
@@ -249,7 +246,10 @@ async function stopEngine() {
 
 async function refreshLog() {
   try {
-    const lines = await invoke("tail_log", { path: $("log-path").value, lines: 40 });
+    let lines = await invoke("engine_log", { lines: 40 });
+    if (!lines || lines.length === 0) {
+      lines = await invoke("tail_log", { path: $("log-path").value, lines: 40 });
+    }
     const el = $("log");
     el.textContent = lines.join("\n") || "(пусто)";
     el.scrollTop = el.scrollHeight;

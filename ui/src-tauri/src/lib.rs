@@ -1,10 +1,17 @@
 use serde_json::{json, Value};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::Duration;
 
-/// The engine process started from the UI (if any).
-struct Engine(Mutex<Option<Child>>);
+/// The embedded engine (build + check + serve loop) started from the UI.
+struct Engine(Mutex<Option<EngineHandle>>);
+
+struct EngineHandle {
+    stop: Arc<AtomicBool>,
+    handle: JoinHandle<()>,
+}
 
 #[tauri::command]
 fn status(data_dir: String, collection: String) -> Value {
@@ -67,43 +74,50 @@ fn save_config(path: String, config: Value) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn start_engine(
-    state: tauri::State<Engine>,
-    subd_bin: String,
-    config: String,
-    log: String,
-) -> Result<String, String> {
+fn start_engine(state: tauri::State<Engine>, config: String) -> Result<String, String> {
     let mut guard = state.0.lock().unwrap();
-    if let Some(child) = guard.as_mut() {
-        if child.try_wait().map(|s| s.is_none()).unwrap_or(false) {
+    if let Some(h) = guard.as_ref() {
+        if !h.handle.is_finished() {
             return Err("already running".into());
         }
     }
-    let out = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&log)
-        .map_err(|e| e.to_string())?;
-    let err = out.try_clone().map_err(|e| e.to_string())?;
-    let child = Command::new(&subd_bin)
-        .args(["run", &config])
-        .stdout(Stdio::from(out))
-        .stderr(Stdio::from(err))
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    let pid = child.id();
-    *guard = Some(child);
-    Ok(format!("started pid {pid}"))
+    let cfg = subd::config::load_result(&config)?;
+    subd::logging::enable_buffer();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_thread = Arc::clone(&stop);
+    let handle = std::thread::spawn(move || {
+        let s_cfg = subd::server::ServerCfg {
+            listen: cfg.listen.clone(),
+            data_dir: cfg.data_dir.clone(),
+            token: subd::config::read_token(&cfg),
+            formats: cfg.formats.clone(),
+        };
+        std::thread::spawn(move || subd::server::serve(s_cfg));
+        while !stop_thread.load(Ordering::SeqCst) {
+            subd::engine::build(&cfg);
+            if let Err(e) = subd::check::check(&cfg) {
+                subd::logging::error(&format!("check: {e}"));
+            }
+            let secs = cfg.interval_hours.max(1) * 3600;
+            let mut waited = 0;
+            while waited < secs && !stop_thread.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_secs(1));
+                waited += 1;
+            }
+        }
+        subd::logging::info("engine stopped");
+    });
+    *guard = Some(EngineHandle { stop, handle });
+    Ok("engine started".into())
 }
 
 #[tauri::command]
 fn stop_engine(state: tauri::State<Engine>) -> Result<String, String> {
-    let mut guard = state.0.lock().unwrap();
-    match guard.take() {
-        Some(mut child) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            Ok("stopped".into())
+    let guard = state.0.lock().unwrap();
+    match guard.as_ref() {
+        Some(h) => {
+            h.stop.store(true, Ordering::SeqCst);
+            Ok("stopping (the current sweep finishes first)".into())
         }
         None => Err("not running".into()),
     }
@@ -111,14 +125,16 @@ fn stop_engine(state: tauri::State<Engine>) -> Result<String, String> {
 
 #[tauri::command]
 fn engine_running(state: tauri::State<Engine>) -> bool {
-    let mut guard = state.0.lock().unwrap();
-    if let Some(child) = guard.as_mut() {
-        if child.try_wait().map(|s| s.is_none()).unwrap_or(false) {
-            return true;
-        }
-        *guard = None;
-    }
-    false
+    let guard = state.0.lock().unwrap();
+    guard
+        .as_ref()
+        .map(|h| !h.handle.is_finished())
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+fn engine_log(lines: usize) -> Vec<String> {
+    subd::logging::recent(lines)
 }
 
 #[tauri::command]
@@ -147,6 +163,7 @@ pub fn run() {
             start_engine,
             stop_engine,
             engine_running,
+            engine_log,
             tail_log
         ])
         .run(tauri::generate_context!())
