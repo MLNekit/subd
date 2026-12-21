@@ -1,0 +1,18 @@
+{
+  "data_dir": "data",
+  "listen": "127.0.0.1:18081",
+  "token_file": null,
+  "collection": "all-open-whitelist",
+  "interval_hours": 12,
+  "geo_api": "http://ip-api.com/batch",
+  "formats": {
+    "clash": ["clash", "mihomo", "stash", "meta", "clashmeta"],
+    "singbox": ["sing-box", "singbox", "sfa/", "sfi/"],
+    "json": ["hiddify"],
+    "b64": ["exclave", "v2rayng", "shadowrocket"]
+  },
+  "sources": [
+    { "name": "example-aggregator", "url": "https://raw.githubusercontent.com/itsyebekhe/PSG/main/subscriptions/xray/mix" },
+    { "name": "example-whitelist", "url": "https://etoneya.su/whitelist" }
+  ]
+}

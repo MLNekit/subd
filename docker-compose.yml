@@ -1,0 +1,15 @@
+services:
+  subd:
+    build: .
+    container_name: subd
+    restart: unless-stopped
+    # run = build + check + serve in one process (interval from config.json)
+    command: ["subd", "run", "/etc/subd/config.json"]
+    ports:
+      - "127.0.0.1:13002:8080"
+    volumes:
+      - ./data:/data
+      - ./config.json:/etc/subd/config.json:ro
+      - ./token:/etc/subd/token:ro
+      # host Xray binary is used for probing nodes
+      - /usr/local/bin/xray:/usr/local/bin/xray:ro
