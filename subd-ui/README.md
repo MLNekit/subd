@@ -37,3 +37,7 @@ cargo tauri build                # deb/rpm/AppImage, dmg/app, msi/nsis per OS
 
 Bundles are produced for the host OS only - Linux bundles on Linux, `.dmg`/`.app`
 on macOS, `.msi`/`.exe` (NSIS) on Windows; CI can run the matrix.
+
+Measured on Windows (v1.0.0): `subd_1.0.0_x64_en-US.msi` (2.85 MiB) and
+`subd_1.0.0_x64-setup.exe` (NSIS, 1.90 MiB) under
+`src-tauri/target/release/bundle/`.
