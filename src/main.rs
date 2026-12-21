@@ -212,6 +212,7 @@ fn main() {
         "serve" => serve_cmd(cfg),
         "run" => run(cfg),
         "validate" => std::process::exit(validate_cmd(cfg)),
+        "status" => status_cmd(cfg),
         _ => {
             eprintln!("usage: subd build|check|serve|run|validate [config]");
             std::process::exit(2);
@@ -223,6 +224,36 @@ static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 
 pub fn stop_requested() -> bool {
     STOP.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn status_cmd(cfg_path: &str) {
+    let cfg = load_config(cfg_path);
+    let data = std::path::Path::new(&cfg.data_dir);
+    println!("config:   {cfg_path}");
+    println!("data_dir: {}", cfg.data_dir);
+    match std::fs::read_to_string(data.join("report.json")) {
+        Ok(raw) => match serde_json::from_str::<serde_json::Value>(&raw) {
+            Ok(v) => println!(
+                "last sweep: {}",
+                serde_json::to_string_pretty(&v).unwrap_or_default()
+            ),
+            Err(_) => println!("last sweep: report.json is unreadable"),
+        },
+        Err(_) => println!("last sweep: no report yet"),
+    }
+    let reg = registry::Registry::load(&data.join("registry.json"));
+    let alive = reg.entries.values().filter(|e| e.fails == 0).count();
+    println!(
+        "registry: {} nodes ({} without failures), {} geo entries",
+        reg.entries.len(),
+        alive,
+        reg.geo.len()
+    );
+    let artifact = data.join(format!("{}.json", cfg.collection));
+    match std::fs::metadata(&artifact) {
+        Ok(m) => println!("artifact: {} ({} bytes)", artifact.display(), m.len()),
+        Err(_) => println!("artifact: {} missing", artifact.display()),
+    }
 }
 
 fn validate_cmd(path: &str) -> i32 {
