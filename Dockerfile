@@ -13,5 +13,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/subd /usr/local/bin/subd
 WORKDIR /data
-EXPOSE 8080
+# The service listens on `listen` from the mounted config. For a published
+# port to reach it, the config must bind all interfaces inside the container,
+# e.g. "listen": "0.0.0.0:18081" (see README, Docker).
+EXPOSE 18081
 CMD ["subd", "serve", "/etc/subd/config.json"]

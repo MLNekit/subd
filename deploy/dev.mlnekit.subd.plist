@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>dev.mlnekit.subd</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/subd</string>
+		<string>run</string>
+		<string>/usr/local/etc/subd/config.json</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>SUBD_LOG</key>
+		<string>info</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>WorkingDirectory</key>
+	<string>/usr/local/var/subd</string>
+	<key>StandardOutPath</key>
+	<string>/usr/local/var/log/subd.log</string>
+	<key>StandardErrorPath</key>
+	<string>/usr/local/var/log/subd.err</string>
+</dict>
+</plist>

@@ -1,0 +1,15 @@
+# The unit runs as subd (User=subd); StateDirectory creates the data dir.
+post_install() {
+  getent group subd >/dev/null || groupadd -r subd
+  getent passwd subd >/dev/null ||
+    useradd -r -g subd -d /var/lib/subd -s /sbin/nologin -c "subd service" subd
+}
+
+post_upgrade() {
+  post_install
+}
+
+pre_remove() {
+  systemctl --quiet is-active subd.service 2>/dev/null && systemctl stop subd.service || true
+  systemctl --quiet is-enabled subd.service 2>/dev/null && systemctl disable subd.service || true
+}

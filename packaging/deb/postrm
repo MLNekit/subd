@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+systemctl daemon-reload 2>/dev/null || true
+case "$1" in
+    remove|purge)
+        systemctl disable subd.service 2>/dev/null || true
+        ;;
+esac

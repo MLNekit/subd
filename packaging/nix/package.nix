@@ -2,16 +2,17 @@
 
 rustPlatform.buildRustPackage {
   pname = "subd";
-  version = "0.3.0";
+  version = "1.1.0";
 
   src = fetchFromGitHub {
     owner = "MLNekit";
     repo = "subd";
-    rev = "v0.3.0";
-    hash = "sha256-TODO";
+    rev = "v1.1.0";
+    # fill with the source hash of the v1.1.0 tag (docs/RELEASING.md)
+    hash = "TODO";
   };
 
-  cargoHash = "sha256-TODO";
+  cargoHash = "sha256-MKSjX83FKImUsGkGbhh+pxaCor3pVDcdPf0TJrGL7/k=";
 
   meta = {
     description = "Self-hosted subscription service for VPN proxy pools";

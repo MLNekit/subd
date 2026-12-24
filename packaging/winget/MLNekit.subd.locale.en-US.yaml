@@ -1,10 +1,20 @@
 PackageIdentifier: MLNekit.subd
-PackageVersion: 0.3.0
+PackageVersion: 1.1.0
 PackageLocale: en-US
 Publisher: MLNekit
+PublisherUrl: https://github.com/MLNekit
 PackageName: subd
-License: MIT
-ShortDescription: Self-hosted subscription service for VPN proxy pools
 PackageUrl: https://github.com/MLNekit/subd
+License: MIT
+LicenseUrl: https://github.com/MLNekit/subd/blob/main/LICENSE
+ShortDescription: Self-hosted subscription service for VPN proxy pools
+Description: Desktop UI and engine for subd - aggregates proxy subscription sources, verifies nodes through Xray and serves Clash/mihomo, sing-box, JSON and base64 subscriptions.
+Tags:
+  - proxy
+  - subscription
+  - vpn
+  - clash
+  - sing-box
+  - self-hosted
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0

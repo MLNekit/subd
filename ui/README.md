@@ -5,9 +5,14 @@ Desktop interface for `subd` (Tauri 2, static frontend - no npm needed).
 ## What it does
 
 - shows the live status (published nodes, pool, up, services, last sweep);
-- edits `config.json` sources (one line per source: `name URL`), with a `.bak` backup;
+- edits `config.json` sources (one line per source: `name URL`) and collections
+  (`name`, `tags`, `sources` filters), keeping fields it does not edit, with a
+  `.bak` backup;
 - starts/stops a local `subd run` engine and tails its log;
-- shows the subscription URL to paste into a VPN client.
+- shows the subscription URL to paste into a VPN client (one entry per
+  configured collection);
+- lists the published artifact history of a collection and rolls one back;
+- lists, creates, restores and deletes data-dir backups.
 
 ## Requirements
 
@@ -19,7 +24,7 @@ Desktop interface for `subd` (Tauri 2, static frontend - no npm needed).
 ## Run
 
 ```sh
-cd subd-ui/src-tauri
+cd ui/src-tauri
 cargo run
 ```
 
@@ -30,7 +35,7 @@ The fields default to `subd/config.json`, `subd/data`, binary `subd` and log
 
 ```sh
 cargo install tauri-cli --version "^2"
-cd subd-ui/src-tauri
+cd ui/src-tauri
 cargo tauri icon icons/icon.png   # generates every icon format
 cargo tauri build                # deb/rpm/AppImage, dmg/app, msi/nsis per OS
 ```
@@ -42,8 +47,10 @@ Measured on Windows (v1.0.0): `subd_1.0.0_x64_en-US.msi` (2.85 MiB) and
 `subd_1.0.0_x64-setup.exe` (NSIS, 1.90 MiB) under
 `src-tauri/target/release/bundle/`.
 
-On a tag push CI (`ui-bundle` job) builds the bundles on every OS and attaches
-them to the GitHub release. Release `v1.0.0` contains: `subd_1.0.0_x64_en-US.msi`,
+On a tag push CI (`ui-bundle` job) builds the bundles on Linux and Windows
+(not macOS - the matrix has no macOS runner) and attaches them to the GitHub
+release; the `release-cli` job then adds the portable CLI archives (see
+`docs/RELEASING.md`). Release `v1.0.0` contains: `subd_1.0.0_x64_en-US.msi`,
 `subd_1.0.0_x64-setup.exe`, `subd_1.0.0_aarch64.dmg`, `subd_aarch64.app.tar.gz`,
 `subd_1.0.0_amd64.deb`, `subd-1.0.0-1.x86_64.rpm`, `subd_1.0.0_amd64.AppImage`.
 
@@ -58,7 +65,7 @@ for `cargo.bat` on Windows - a one-line shim forwarding to `cargo.exe` fixes it)
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:NDK_HOME = "$env:ANDROID_HOME\ndk\30.0.16248370"
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
-cd subd-ui/src-tauri
+cd ui/src-tauri
 cargo tauri android init
 cargo tauri android build --apk --debug --target aarch64
 ```

@@ -1,11 +1,12 @@
 ;;; subd - self-hosted subscription service for VPN proxy pools
 ;;; NOTE: cargo-build-system needs the crate inputs mapped; the list below is
-;;; a template (see `guix import crate subd` to generate it).
+;;; a template (see `guix import crate subd` to generate it). It is also stale
+;;; after dependency changes: yaml_serde (Clash YAML input) has no entry yet.
 
 (define-public subd
   (package
     (name "subd")
-    (version "0.3.0")
+    (version "1.1.0")
     (source
      (origin
        (method git-fetch)

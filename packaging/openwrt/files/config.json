@@ -1,0 +1,13 @@
+{
+  "data_dir": "/etc/subd/data",
+  "listen": "127.0.0.1:18081",
+  "token_file": null,
+  "collection": "all-open-whitelist",
+  "interval_hours": 12,
+  "artifact_history": 0,
+  "test": {
+    "workers": 2,
+    "xray_bin": "/usr/bin/xray"
+  },
+  "sources": []
+}

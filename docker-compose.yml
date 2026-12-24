@@ -3,13 +3,29 @@ services:
     build: .
     container_name: subd
     restart: unless-stopped
+    # optional hardening: run as a non-root user that owns ./data
+    # user: "1000:1000"
     # run = build + check + serve in one process (interval from config.json)
     command: ["subd", "run", "/etc/subd/config.json"]
+    # SIGTERM stops between probes and still saves the registry: a worst case
+    # is a source fetch (30 s timeout) or a probe (wait_port 3 s + 3 x
+    # timeout_sec) plus the save - docker's 10 s default is too short; raise
+    # this if test.timeout_sec is well above its default 4
+    stop_grace_period: 45s
+    healthcheck:
+      # the image ships curl; the port is the container side of the mapping
+      # below (change both together if listen changes)
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18081/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     ports:
-      - "127.0.0.1:13002:8080"
+      # right side = listen port in config.json; listen must be 0.0.0.0 there
+      - "127.0.0.1:13002:18081"
     volumes:
       - ./data:/data
       - ./config.json:/etc/subd/config.json:ro
       - ./token:/etc/subd/token:ro
-      # host Xray binary is used for probing nodes
-      - /usr/local/bin/xray:/usr/local/bin/xray:ro
+      # host Xray binary is used for probing nodes (override XRAY_BIN off Linux)
+      - ${XRAY_BIN:-/usr/local/bin/xray}:/usr/local/bin/xray:ro

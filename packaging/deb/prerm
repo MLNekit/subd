@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stop the service before its unit is removed: it would keep running as an
+# orphan (the rpm %preun does `disable --now` for the same reason).
+set -e
+if [ "$1" = remove ]; then
+    if systemctl --quiet is-active subd.service 2>/dev/null; then
+        systemctl stop subd.service || true
+    fi
+fi

@@ -5,10 +5,17 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/subd run /etc/subd/config.json
+# /usr/bin is where every package installs the binary (deb, rpm, Arch);
+# a manual install must use the same path for this unit to work
+ExecStart=/usr/bin/subd run /etc/subd/config.json
 Environment=SUBD_LOG=info
 Restart=on-failure
 RestartSec=5
+# stop sends SIGTERM to the main process only: the probe children run in their
+# own process group and an in-flight probe finishes (the sweep drains and saves
+# the registry); the default control-group mode would kill them mid-probe.
+# Everything left over is SIGKILLed after TimeoutStopSec.
+KillMode=mixed
 User=subd
 Group=subd
 WorkingDirectory=/var/lib/subd

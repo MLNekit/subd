@@ -40,10 +40,25 @@ fn net_of(p: &Proxy) -> String {
     }
 }
 
+/// IPv6 literals need brackets inside a URI authority.
+fn host_uri(h: &str) -> String {
+    if h.contains(':') && !h.starts_with('[') {
+        format!("[{h}]")
+    } else {
+        h.to_string()
+    }
+}
+
 pub fn link(p: &Proxy) -> Option<String> {
     let name = enc(p.name.as_deref().unwrap_or(""));
     let net = net_of(p);
-    let mut q: Vec<(&str, String)> = vec![("type", net.clone())];
+    if net == "http1" {
+        // no URL form: `type=http` means h2 (Xray), and vmess has no http1
+        return None;
+    }
+    // the share-link schemes know Xray's name "http"; "h2" is mihomo's
+    let link_net = if net == "h2" { "http" } else { net.as_str() };
+    let mut q: Vec<(&str, String)> = vec![("type", link_net.to_string())];
     if p.tls {
         if let Some(r) = &p.reality {
             q.push(("security", "reality".into()));
@@ -88,15 +103,27 @@ pub fn link(p: &Proxy) -> Option<String> {
                 }
             }
         }
+        "http" | "h2" => {
+            if let Some(h) = &p.http {
+                q.push(("path", h.path.clone()));
+                if !h.host.is_empty() {
+                    q.push(("host", h.host.clone()));
+                }
+            }
+        }
         _ => {}
     }
     match p.kind.as_str() {
         "vless" => {
+            // flow (xtls-rprx-vision) is mandatory for many Reality nodes
+            if let Some(f) = &p.flow {
+                q.push(("flow", f.clone()));
+            }
             q.push(("encryption", "none".into()));
             Some(format!(
                 "vless://{}@{}:{}?{}#{}",
                 p.uuid.clone().unwrap_or_default(),
-                p.server,
+                host_uri(&p.server),
                 p.port,
                 query(&q),
                 name
@@ -114,7 +141,11 @@ pub fn link(p: &Proxy) -> Option<String> {
                 "scy".into(),
                 json!(p.cipher.clone().unwrap_or_else(|| "auto".into())),
             );
-            m.insert("net".into(), json!(net));
+            // the vmess share link names HTTP/2 "h2", not "http"
+            m.insert(
+                "net".into(),
+                json!(if net == "http" { "h2" } else { net.as_str() }),
+            );
             m.insert("type".into(), json!("none"));
             if p.tls {
                 m.insert("tls".into(), json!("tls"));
@@ -125,34 +156,83 @@ pub fn link(p: &Proxy) -> Option<String> {
                     json!(p.fingerprint.clone().unwrap_or_default()),
                 );
             }
-            if let Some(ws) = &p.ws {
-                m.insert("path".into(), json!(ws.path));
-                if let Some(Value::String(h)) = ws.headers.get("Host") {
-                    m.insert("host".into(), json!(h));
+            // only the options of the actual transport: dedup can leave a
+            // ws-opts next to an http-opts on the same node
+            match net.as_str() {
+                "ws" | "httpupgrade" => {
+                    if let Some(ws) = &p.ws {
+                        m.insert("path".into(), json!(ws.path));
+                        if let Some(Value::String(h)) = ws.headers.get("Host") {
+                            m.insert("host".into(), json!(h));
+                        }
+                    }
                 }
+                "http" | "h2" => {
+                    if let Some(h) = &p.http {
+                        m.insert("path".into(), json!(h.path));
+                        if !h.host.is_empty() {
+                            m.insert("host".into(), json!(h.host));
+                        }
+                    }
+                }
+                // the vmess link carries the gRPC service name in `path`
+                "grpc" => {
+                    if let Some(g) = &p.grpc {
+                        m.insert("path".into(), json!(g.service_name));
+                    }
+                }
+                "xhttp" => {
+                    if let Some(x) = &p.xhttp {
+                        m.insert("path".into(), json!(x.path));
+                        m.insert("mode".into(), json!(x.mode));
+                        if let Some(h) = &x.host {
+                            m.insert("host".into(), json!(h));
+                        }
+                        if let Some(extra) = &x.extra {
+                            m.insert("extra".into(), json!(extra.to_string()));
+                        }
+                    }
+                }
+                _ => {}
             }
             Some("vmess://".to_string() + &b64_encode(&Value::Object(m).to_string()))
         }
-        "trojan" => Some(format!(
-            "trojan://{}@{}:{}?{}#{}",
-            enc(p.password.as_deref().unwrap_or("")),
-            p.server,
-            p.port,
-            query(&q),
-            name
-        )),
+        "trojan" => {
+            // the trojan parser treats a missing security as TLS: a plaintext
+            // node must say none, or it comes back as TLS
+            if !p.tls {
+                q.push(("security", "none".into()));
+            }
+            Some(format!(
+                "trojan://{}@{}:{}?{}#{}",
+                enc(p.password.as_deref().unwrap_or("")),
+                host_uri(&p.server),
+                p.port,
+                query(&q),
+                name
+            ))
+        }
         "ss" => {
             let creds = b64_encode(&format!(
                 "{}:{}",
                 p.cipher.clone().unwrap_or_default(),
                 p.password.clone().unwrap_or_default()
             ));
-            Some(format!("ss://{}@{}:{}#{}", creds, p.server, p.port, name))
+            Some(format!(
+                "ss://{}@{}:{}#{}",
+                creds,
+                host_uri(&p.server),
+                p.port,
+                name
+            ))
         }
         "hysteria2" => {
             let mut hq: Vec<(&str, String)> = vec![];
             if let Some(s) = &p.sni {
                 hq.push(("sni", s.clone()));
+            }
+            if !p.alpn.is_empty() {
+                hq.push(("alpn", p.alpn.join(",")));
             }
             hq.push((
                 "insecure",
@@ -165,7 +245,7 @@ pub fn link(p: &Proxy) -> Option<String> {
             Some(format!(
                 "hysteria2://{}@{}:{}?{}#{}",
                 enc(p.password.as_deref().unwrap_or("")),
-                p.server,
+                host_uri(&p.server),
                 p.port,
                 query(&hq),
                 name
@@ -176,11 +256,18 @@ pub fn link(p: &Proxy) -> Option<String> {
             if let Some(s) = &p.sni {
                 tq.push(("sni", s.clone()));
             }
+            if !p.alpn.is_empty() {
+                tq.push(("alpn", p.alpn.join(",")));
+            }
+            tq.push((
+                "insecure",
+                if p.skip_cert_verify { "1" } else { "0" }.into(),
+            ));
             Some(format!(
                 "tuic://{}:{}@{}:{}?{}#{}",
                 p.uuid.clone().unwrap_or_default(),
                 enc(p.password.as_deref().unwrap_or("")),
-                p.server,
+                host_uri(&p.server),
                 p.port,
                 query(&tq),
                 name
@@ -191,10 +278,17 @@ pub fn link(p: &Proxy) -> Option<String> {
             if let Some(s) = &p.sni {
                 aq.push(("sni", s.clone()));
             }
+            if !p.alpn.is_empty() {
+                aq.push(("alpn", p.alpn.join(",")));
+            }
+            aq.push((
+                "insecure",
+                if p.skip_cert_verify { "1" } else { "0" }.into(),
+            ));
             Some(format!(
                 "anytls://{}@{}:{}?{}#{}",
                 enc(p.password.as_deref().unwrap_or("")),
-                p.server,
+                host_uri(&p.server),
                 p.port,
                 query(&aq),
                 name
@@ -219,17 +313,52 @@ pub fn to_b64(proxies: &[Proxy]) -> String {
 // ---------------------------------------------------------------------------
 // clash / mihomo yaml
 
+/// Always double-quote and escape: a bare scalar could be a YAML keyword
+/// (`true`, `null`), a number or a reserved indicator, and names are untrusted.
 fn yaml_scalar(s: &str) -> String {
-    if s.is_empty() {
-        return "\"\"".into();
+    let mut q = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '\\' => q.push_str("\\\\"),
+            '"' => q.push_str("\\\""),
+            '\n' => q.push_str("\\n"),
+            '\r' => q.push_str("\\r"),
+            '\t' => q.push_str("\\t"),
+            // line/paragraph separators and a BOM are printable to Rust but
+            // breaks (or errors) in YAML 1.1 parsers like go-yaml
+            c if c.is_control()
+                || matches!(
+                    c,
+                    '\u{2028}' | '\u{2029}' | '\u{FEFF}' | '\u{FFFE}' | '\u{FFFF}'
+                ) =>
+            {
+                q.push_str(&format!("\\u{:04x}", c as u32))
+            }
+            c => q.push(c),
+        }
     }
-    let plain = s
+    q.push('"');
+    q
+}
+
+/// Object key: plain when obviously safe, quoted/escaped otherwise (header
+/// names can come from untrusted sources).
+fn yaml_key(k: &str) -> String {
+    let first_ok = k
         .chars()
-        .all(|c| c.is_alphanumeric() || "-_./:@".contains(c));
-    if plain {
-        s.to_string()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+    let rest_ok = k
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    let keyword = matches!(
+        k.to_ascii_lowercase().as_str(),
+        "true" | "false" | "null" | "yes" | "no" | "on" | "off" | "~"
+    );
+    if first_ok && rest_ok && !keyword {
+        k.to_string()
     } else {
-        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+        yaml_scalar(k)
     }
 }
 
@@ -238,18 +367,20 @@ fn emit(v: &Value, indent: usize, out: &mut String) {
     match v {
         Value::Object(m) => {
             for (k, val) in m {
+                // keys can come from untrusted sources (ws header names)
+                let key = yaml_key(k);
                 match val {
                     Value::Object(inner) if inner.is_empty() => {
-                        out.push_str(&format!("{}{}: {{}}\n", pad, k))
+                        out.push_str(&format!("{}{}: {{}}\n", pad, key))
                     }
                     Value::Array(inner) if inner.is_empty() => {
-                        out.push_str(&format!("{}{}: []\n", pad, k))
+                        out.push_str(&format!("{}{}: []\n", pad, key))
                     }
                     Value::Object(_) | Value::Array(_) => {
-                        out.push_str(&format!("{}{}:\n", pad, k));
+                        out.push_str(&format!("{}{}:\n", pad, key));
                         emit(val, indent + 2, out);
                     }
-                    _ => out.push_str(&format!("{}{}: {}\n", pad, k, yaml_scalar(&scalar(val)))),
+                    _ => out.push_str(&format!("{}{}: {}\n", pad, key, yaml_inline(val))),
                 }
             }
         }
@@ -258,7 +389,7 @@ fn emit(v: &Value, indent: usize, out: &mut String) {
                 match item {
                     Value::Object(m) if m.is_empty() => out.push_str(&format!("{}- {{}}\n", pad)),
                     Value::Array(a) if a.is_empty() => out.push_str(&format!("{}- []\n", pad)),
-                    Value::Object(_) => {
+                    Value::Object(_) | Value::Array(_) => {
                         let mut inner = String::new();
                         emit(item, indent + 2, &mut inner);
                         let mut lines = inner.lines();
@@ -269,20 +400,23 @@ fn emit(v: &Value, indent: usize, out: &mut String) {
                             }
                         }
                     }
-                    _ => out.push_str(&format!("{}- {}\n", pad, yaml_scalar(&scalar(item)))),
+                    _ => out.push_str(&format!("{}- {}\n", pad, yaml_inline(item))),
                 }
             }
         }
-        _ => out.push_str(&format!("{}{}\n", pad, yaml_scalar(&scalar(v)))),
+        _ => out.push_str(&format!("{}{}\n", pad, yaml_inline(v))),
     }
 }
 
-fn scalar(v: &Value) -> String {
+/// Inline scalar: strings are quoted and escaped, other JSON scalars keep their
+/// YAML type (`true`, `443`, `null`) - quoting a bool would make it a string.
+fn yaml_inline(v: &Value) -> String {
     match v {
-        Value::String(s) => s.clone(),
+        Value::String(s) => yaml_scalar(s),
         Value::Bool(b) => b.to_string(),
         Value::Number(n) => n.to_string(),
-        other => other.to_string(),
+        Value::Null => "null".into(),
+        other => yaml_scalar(&other.to_string()),
     }
 }
 
@@ -323,6 +457,10 @@ fn clash_proxy(p: &Proxy) -> Option<Value> {
                 json!(p.password.clone().unwrap_or_default()),
             );
             m.insert("udp".into(), json!(true));
+            if net != "tcp" {
+                // mihomo picks the transport from `network`, not from *-opts
+                m.insert("network".into(), json!(net));
+            }
         }
         "ss" => {
             m.insert("cipher".into(), json!(p.cipher.clone().unwrap_or_default()));
@@ -359,7 +497,14 @@ fn clash_proxy(p: &Proxy) -> Option<Value> {
             m.insert("sni".into(), json!(s));
             m.insert("servername".into(), json!(s));
         }
-        if let Some(fp) = &p.fingerprint {
+        // reality needs uTLS: default to chrome exactly like the probe and
+        // the sing-box output do, so the three do not disagree
+        let fp = p
+            .fingerprint
+            .as_deref()
+            .filter(|f| !f.is_empty())
+            .or_else(|| p.reality.as_ref().map(|_| "chrome"));
+        if let Some(fp) = fp {
             m.insert("client-fingerprint".into(), json!(fp));
         }
         if !p.alpn.is_empty() {
@@ -376,13 +521,27 @@ fn clash_proxy(p: &Proxy) -> Option<Value> {
         }
     }
     match net.as_str() {
-        "ws" | "httpupgrade" => {
+        "ws" => {
             if let Some(ws) = &p.ws {
                 m.insert(
                     "ws-opts".into(),
                     json!({"path": ws.path, "headers": ws.headers}),
                 );
             }
+        }
+        // mihomo has no httpupgrade network, but its ws transport can do the
+        // HTTP-upgrade handshake (ws-opts.v2ray-http-upgrade), so the node is
+        // kept instead of being silently downgraded to TCP. Only protocols
+        // with a ws transport get the keys.
+        "httpupgrade" if matches!(p.kind.as_str(), "vless" | "vmess" | "trojan") => {
+            let mut opts = Map::new();
+            if let Some(ws) = &p.ws {
+                opts.insert("path".into(), json!(ws.path));
+                opts.insert("headers".into(), json!(ws.headers));
+            }
+            opts.insert("v2ray-http-upgrade".into(), json!(true));
+            m.insert("network".into(), json!("ws"));
+            m.insert("ws-opts".into(), Value::Object(opts));
         }
         "grpc" => {
             if let Some(g) = &p.grpc {
@@ -393,6 +552,11 @@ fn clash_proxy(p: &Proxy) -> Option<Value> {
             }
         }
         "xhttp" => {
+            // mihomo implements xhttp only for vless: elsewhere it would
+            // silently fall back to TCP
+            if p.kind != "vless" {
+                return None;
+            }
             if let Some(x) = &p.xhttp {
                 let mut xo = Map::new();
                 xo.insert("path".into(), json!(x.path));
@@ -402,6 +566,45 @@ fn clash_proxy(p: &Proxy) -> Option<Value> {
                 }
                 m.insert("xhttp-opts".into(), Value::Object(xo));
             }
+        }
+        "http" | "h2" => {
+            // mihomo supports HTTP/2 only for vless/vmess; on any other
+            // protocol it would silently fall back to TCP, so skip the node
+            if !matches!(p.kind.as_str(), "vless" | "vmess") {
+                return None;
+            }
+            let h = p.http.clone().unwrap_or_default();
+            let mut ho = Map::new();
+            ho.insert("path".into(), json!(h.path));
+            if !h.host.is_empty() {
+                ho.insert("host".into(), json!([h.host]));
+            }
+            m.insert("network".into(), json!("h2"));
+            m.insert("h2-opts".into(), Value::Object(ho));
+        }
+        "http1" => {
+            // mihomo's HTTP/1.1 masking, kept for Clash round trips; the Xray
+            // probe cannot test it, so it never reaches a published artifact
+            if !matches!(p.kind.as_str(), "vless" | "vmess") {
+                return None;
+            }
+            let h = p.http.clone().unwrap_or_default();
+            let mut ho = Map::new();
+            if !h.method.is_empty() {
+                ho.insert("method".into(), json!(h.method));
+            }
+            ho.insert("path".into(), json!([h.path]));
+            let mut headers = h.headers;
+            // mihomo reads the vhost from headers.Host, so an imported header
+            // wins over the model's host - never overwrite it
+            if !h.host.is_empty() && !headers.contains_key("Host") {
+                headers.insert("Host".into(), json!([h.host]));
+            }
+            if !headers.is_empty() {
+                ho.insert("headers".into(), Value::Object(headers));
+            }
+            m.insert("network".into(), json!("http"));
+            m.insert("http-opts".into(), Value::Object(ho));
         }
         _ => {}
     }
@@ -443,8 +646,16 @@ fn tls_block(p: &Proxy) -> Option<Value> {
     if !p.alpn.is_empty() {
         t.insert("alpn".into(), json!(p.alpn));
     }
-    if let Some(fp) = &p.fingerprint {
+    if let Some(fp) = p.fingerprint.as_deref().filter(|f| !f.is_empty()) {
         t.insert("utls".into(), json!({"enabled": true, "fingerprint": fp}));
+    } else if p.reality.is_some() {
+        // sing-box refuses reality without uTLS ("uTLS is required by reality
+        // client") and would fail the WHOLE profile: use the same default
+        // fingerprint the Xray probe assumes
+        t.insert(
+            "utls".into(),
+            json!({"enabled": true, "fingerprint": "chrome"}),
+        );
     }
     if let Some(r) = &p.reality {
         t.insert(
@@ -466,11 +677,21 @@ fn singbox_outbound(p: &Proxy) -> Option<Value> {
         "vless" => {
             m.insert("type".into(), json!("vless"));
             m.insert("uuid".into(), json!(p.uuid.clone().unwrap_or_default()));
+            // xtls-rprx-vision must survive, or the node cannot connect - but
+            // sing-box accepts only that exact value over plain TCP: anything
+            // else (e.g. the -udp443 variant) fails the whole profile load
+            if net == "tcp" && p.flow.as_deref() == Some("xtls-rprx-vision") {
+                m.insert("flow".into(), json!("xtls-rprx-vision"));
+            }
         }
         "vmess" => {
             m.insert("type".into(), json!("vmess"));
             m.insert("uuid".into(), json!(p.uuid.clone().unwrap_or_default()));
-            m.insert("security".into(), json!("auto"));
+            // keep the source method instead of flattening it to auto
+            m.insert(
+                "security".into(),
+                json!(p.cipher.clone().unwrap_or_else(|| "auto".into())),
+            );
             m.insert("alter_id".into(), json!(p.alter_id.unwrap_or(0)));
         }
         "trojan" => {
@@ -515,7 +736,8 @@ fn singbox_outbound(p: &Proxy) -> Option<Value> {
     if let Some(t) = tls_block(p) {
         m.insert("tls".into(), t);
     }
-    // sing-box transports: ws / grpc / http; xhttp is not supported -> skip the node
+    // sing-box transports: ws / grpc / http; anything else is skipped, never
+    // silently downgraded to plain TCP
     match net.as_str() {
         "ws" => {
             let mut t = Map::new();
@@ -534,7 +756,24 @@ fn singbox_outbound(p: &Proxy) -> Option<Value> {
             }
             m.insert("transport".into(), Value::Object(t));
         }
-        "xhttp" => return None,
+        "http" | "h2" => {
+            // the v2ray transports exist only on vless/vmess/trojan
+            if !matches!(p.kind.as_str(), "vless" | "vmess" | "trojan") {
+                return None;
+            }
+            let mut t = Map::new();
+            t.insert("type".into(), json!("http"));
+            if let Some(h) = &p.http {
+                t.insert("path".into(), json!(h.path));
+                if !h.host.is_empty() {
+                    t.insert("host".into(), json!([h.host]));
+                }
+            }
+            m.insert("transport".into(), Value::Object(t));
+        }
+        // HTTP/1.1 masking has no sing-box transport (its http is h2)
+        "xhttp" | "httpupgrade" | "http1" => return None,
+        _ if net != "tcp" => return None,
         _ => {}
     }
     Some(Value::Object(m))

@@ -47,8 +47,8 @@ interval live in `config.json`. Adding a client means editing a map, not code.
 
 ## Safety guards over heroics
 
-A sweep that produced nothing (or shrank more than 70%) is discarded and the
-previous artifact stays. Stale beats empty: an empty subscription wipes every
+A sweep that produced nothing (or shrank more than 70% of a previous artifact of
+at least 20 nodes) is discarded and the previous artifact stays. Stale beats empty: an empty subscription wipes every
 client's list.
 
 ## Bounded DNS

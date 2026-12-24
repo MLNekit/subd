@@ -1,9 +1,10 @@
 [package]
 name = "subd"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 description = "Self-hosted subscription service for VPN proxy pools: aggregate, dedup, verify and serve"
 license = "MIT"
+repository = "https://github.com/MLNekit/subd"
 readme = "README.md"
 keywords = ["vpn", "subscription", "xray", "proxy", "self-hosted"]
 categories = ["web-programming::http-server", "network-programming"]
@@ -14,7 +15,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = "2"
 base64 = "0.22"
-ctrlc = "3"
+# termination: SIGTERM/SIGHUP (systemd/docker stop) stop the loop instead of
+# killing it, so in-flight probes finish and the registry is saved
+ctrlc = { version = "3", features = ["termination"] }
+yaml_serde = "0.10"
 
 [profile.release]
 opt-level = 2
@@ -27,9 +31,14 @@ license-file = ["LICENSE", "0"]
 extended-description = "Self-hosted subscription service for VPN proxy pools: aggregate, dedup, verify and serve"
 section = "net"
 priority = "optional"
-depends = "$auto, curl"
+# passwd: useradd/groupadd in the preinst
+depends = "$auto, curl, passwd"
+# creates the subd user the unit runs as (preinst)
+maintainer-scripts = "packaging/deb"
 assets = [
   ["target/release/subd", "usr/bin/", "755"],
   ["deploy/subd.service", "lib/systemd/system/", "644"],
-  ["config.example.json", "etc/subd/", "644"],
+  # the unit reads /etc/subd/config.json: cargo-deb ships files under /etc as
+  # conffiles, so a package upgrade keeps the user's edits
+  ["config.example.json", "etc/subd/config.json", "644"],
 ]

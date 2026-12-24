@@ -1,9 +1,8 @@
 # winget manifests (submit the folder to microsoft/winget-pkgs as
-# manifests/MLNekit.subd/<version>/). InstallerSha256 must be filled after the
-# release.
+# manifests/MLNekit.subd/<version>/).
 
 PackageIdentifier: MLNekit.subd
-PackageVersion: 0.3.0
+PackageVersion: 1.1.0
 DefaultLocale: en-US
 ManifestType: version
 ManifestVersion: 1.6.0

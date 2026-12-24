@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,7 +25,7 @@
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); margin: 0 0 10px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   label { color: var(--dim); font-size: 12px; min-width: 95px; }
-  input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+  input[type=text], select { background: var(--bg); color: var(--text); border: 1px solid var(--line);
                      border-radius: 6px; padding: 6px 8px; font-family: var(--mono); font-size: 12px; }
   input.path { flex: 1 1 280px; }
   button { background: #1b232c; color: var(--text); border: 1px solid var(--line);
@@ -43,11 +43,14 @@
               padding: 2px 10px; font-size: 12px; }
   .src { display: grid; grid-template-columns: minmax(120px, 180px) 1fr auto; gap: 8px;
          margin-bottom: 8px; align-items: center; }
+  .col { display: grid; grid-template-columns: minmax(120px, 180px) 1fr 1fr auto; gap: 8px;
+         margin-bottom: 8px; align-items: center; }
   .src input { width: 100%; }
   pre { margin: 0; max-height: 240px; overflow: auto; background: var(--bg);
         border: 1px solid var(--line); border-radius: 6px; padding: 10px;
         font-family: var(--mono); font-size: 12px; color: #9fb0c0; }
   .hint { color: var(--dim); font-size: 12px; }
+  #backup-state { overflow-wrap: anywhere; min-width: 0; }
   .ok { color: var(--accent); } .bad { color: var(--bad); } .warn { color: var(--warn); }
   #toast { position: fixed; right: 20px; bottom: 20px; max-width: 420px; padding: 10px 14px;
            border-radius: 8px; background: #1b232c; border: 1px solid var(--line);
@@ -59,50 +62,79 @@
 </head>
 <body>
 <header>
-  <h1>subd</h1><span class="ver">v1.0.0</span>
+  <h1>subd</h1><span class="ver">v1.1.0</span>
   <span id="engine-dot" class="dot"></span>
-  <span id="engine-label" class="hint">движок остановлен</span>
+  <span id="engine-label" class="hint">engine stopped</span>
   <span style="flex:1"></span>
-  <button id="btn-start" class="primary">Запустить</button>
-  <button id="btn-stop" disabled>Остановить</button>
+  <button id="btn-start" class="primary">Start</button>
+  <button id="btn-stop" disabled>Stop</button>
 </header>
 <main>
   <section>
-    <h2>Расположение</h2>
-    <div class="row"><label>Конфиг</label><input id="cfg-path" class="path" type="text"><button data-pick="cfg-path" data-kind="file">…</button></div>
-    <div class="row" style="margin-top:8px"><label>Данные</label><input id="data-dir" class="path" type="text"><button data-pick="data-dir" data-kind="dir">…</button></div>
-    <div class="row" style="margin-top:8px"><label>Лог движка</label><input id="log-path" class="path" type="text"><button data-pick="log-path" data-kind="file">…</button></div>
+    <h2>Location</h2>
+    <div class="row"><label>Config</label><input id="cfg-path" class="path" type="text"><button data-pick="cfg-path" data-kind="file">…</button></div>
+    <div class="row" style="margin-top:8px"><label>Data</label><input id="data-dir" class="path" type="text"><button data-pick="data-dir" data-kind="dir">…</button></div>
+    <div class="row" style="margin-top:8px"><label>Engine log</label><input id="log-path" class="path" type="text"><button data-pick="log-path" data-kind="file">…</button></div>
   </section>
 
   <section>
-    <h2>Статус</h2>
+    <h2>Status</h2>
     <div class="cards" id="cards"></div>
     <div class="svc" id="services"></div>
   </section>
 
   <section>
-    <h2>Подписка</h2>
+    <h2>Subscription</h2>
     <div class="row">
+      <select id="sub-col" title="collection"></select>
       <input id="sub-url" class="path" type="text" readonly>
-      <button id="btn-copy">Копировать</button>
+      <button id="btn-copy">Copy</button>
     </div>
-    <p class="hint">Эту ссылку вставляй в VPN-клиент (Exclave, Happ, v2rayNG, Clash…).</p>
+    <p class="hint" id="sub-hint">Paste this link into a VPN client (Exclave, Happ, v2rayNG, Clash…).</p>
   </section>
 
   <section>
-    <h2>Источники</h2>
+    <h2>History</h2>
+    <div id="hist-list"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btn-hist">Refresh</button>
+      <span class="hint">rollback restores an artifact from history; the current one is kept in history too</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Backups</h2>
+    <div id="backup-list"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btn-backup">Create backup</button>
+      <button id="btn-backup-refresh">Refresh</button>
+      <span id="backup-state" class="hint"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
     <div id="src-list"></div>
     <div class="row" style="margin-top:8px">
-      <button id="btn-add">+ Добавить</button>
+      <button id="btn-add">+ Add</button>
       <span style="flex:1"></span>
-      <button id="btn-reload">Перечитать</button>
-      <button id="btn-save" class="primary">Сохранить</button>
+      <button id="btn-reload">Reload</button>
+      <button id="btn-save" class="primary">Save</button>
       <span id="save-state" class="hint"></span>
     </div>
   </section>
 
   <section>
-    <h2>Лог</h2>
+    <h2>Collections</h2>
+    <div id="col-list"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btn-col-add">+ Add</button>
+      <span class="hint">empty tags/sources = all nodes</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Log</h2>
     <pre id="log"></pre>
   </section>
 </main>
@@ -117,7 +149,12 @@ const defaults = { "cfg-path": "subd/config.json", "data-dir": "subd/data",
                    "log-path": "subd/data/engine.log" };
 for (const f of fields) {
   $(f).value = store.getItem(f) || defaults[f];
-  $(f).addEventListener("change", () => store.setItem(f, $(f).value));
+  $(f).addEventListener("change", () => {
+    store.setItem(f, $(f).value);
+    // the rows on screen belong to the old file: reload instead of later
+    // saving the old content over the new path
+    if (f === "cfg-path") loadConfig();
+  });
 }
 
 document.querySelectorAll("button[data-pick]").forEach((btn) => {
@@ -132,7 +169,7 @@ document.querySelectorAll("button[data-pick]").forEach((btn) => {
         $(target).value = picked;
         store.setItem(target, picked);
       }
-    } catch (e) { toast("Диалог недоступен: " + e, "bad"); }
+    } catch (e) { toast("Dialog unavailable: " + e, "bad"); }
   };
 });
 
@@ -146,86 +183,416 @@ function toast(msg, cls) {
   toastTimer = setTimeout(() => { t.className = ""; }, 4000);
 }
 
-function srcRow(name, url) {
+function srcRow(src) {
+  const orig = src || {};
   const div = document.createElement("div");
   div.className = "src";
-  div.innerHTML = `<input type="text" class="s-name" placeholder="имя" value="">
+  div.innerHTML = `<input type="text" class="s-name" placeholder="name" value="">
                    <input type="text" class="s-url" placeholder="https://..." value="">
                    <button class="danger s-del">✕</button>`;
-  div.querySelector(".s-name").value = name || "";
-  div.querySelector(".s-url").value = url || "";
+  div.querySelector(".s-name").value = orig.name || "";
+  div.querySelector(".s-url").value = orig.url || "";
   div.querySelector(".s-del").onclick = () => div.remove();
+  // keep every field the row does not edit (e.g. tags)
+  div._orig = orig;
   return div;
 }
 
 function renderSources() {
   const list = $("src-list");
   list.innerHTML = "";
-  for (const s of cfg?.sources || []) list.append(srcRow(s.name, s.url));
+  for (const s of cfg?.sources || []) list.append(srcRow(s));
 }
 
-async function loadConfig() {
+function colRow(c) {
+  const orig = c || {};
+  const div = document.createElement("div");
+  div.className = "col";
+  div.innerHTML = `<input type="text" class="c-name" placeholder="name" value="">
+                   <input type="text" class="c-tags" placeholder="comma-separated tags" value="">
+                   <input type="text" class="c-srcs" placeholder="comma-separated sources" value="">
+                   <button class="danger c-del">✕</button>`;
+  div.querySelector(".c-name").value = orig.name || "";
+  div.querySelector(".c-tags").value = (orig.tags || []).join(", ");
+  div.querySelector(".c-srcs").value = (orig.sources || []).join(", ");
+  div.querySelector(".c-del").onclick = () => div.remove();
+  div._orig = orig;
+  return div;
+}
+
+function renderCols() {
+  const list = $("col-list");
+  list.innerHTML = "";
+  const cols = Array.isArray(cfg?.collections) && cfg.collections.length
+    ? cfg.collections
+    : [{ name: cfg?.collection || "all-open-whitelist" }];
+  // remembered so a deleted and re-added row can still keep tags with commas
+  colMeta = new Map(cols.map((c) => [c.name, { tags: c.tags || [], sources: c.sources || [] }]));
+  for (const c of cols) list.append(colRow(c));
+}
+
+let colMeta = new Map();
+
+// What to write into the config for the edited collection rows: a single plain
+// collection stays the implicit `collection` key, anything else becomes
+// `collections`.
+function collectionsPatch(cols) {
+  if (cols.length === 1 && !cols[0].tags && !cols[0].sources) {
+    return { collection: cols[0].name };
+  }
+  return cols.length ? { collections: cols } : {};
+}
+
+// Pure: the config to save after the edited rows are applied. Both collection
+// keys are rebuilt, so deleting every row means "no collection configured"
+// and the backend default applies (it must not resurrect a hidden `collection`).
+function applyEdits(cfg, sources, cols) {
+  const next = { ...cfg, sources };
+  delete next.collection;
+  delete next.collections;
+  const patch = collectionsPatch(cols);
+  if (patch.collections) next.collections = patch.collections;
+  if (patch.collection) next.collection = patch.collection;
+  return next;
+}
+
+// Pure: JSON with object keys sorted, so two configs are compared by content
+// and not by key order (serde_json keeps the file order).
+function stableJson(v) {
+  if (Array.isArray(v)) return "[" + v.map(stableJson).join(",") + "]";
+  if (v && typeof v === "object") {
+    return "{" + Object.keys(v).sort()
+      .map((k) => JSON.stringify(k) + ":" + stableJson(v[k])).join(",") + "}";
+  }
+  return JSON.stringify(v);
+}
+
+// Pure: the first problem with the edited source list, or null. Duplicate
+// names are refused by the daemon on reload (filters and metrics labels are
+// per name), so saving one would only promise a reload that never happens.
+// Exact match: "A" and "a" are distinct sources.
+function sourcesProblem(sources) {
+  const seen = new Set();
+  for (const s of sources) {
+    if (!s.name) return "Source name is empty";
+    if (seen.has(s.name)) return `Duplicate source "${s.name}"`;
+    seen.add(s.name);
+  }
+  return null;
+}
+
+// The backend's name rules (src/config.rs::name_problem): one portable file
+// name. The HTTP path is percent-encoded, so any name passing this is linkable.
+function collectionNameProblem(name) {
+  if (!name) return "name is empty";
+  // char::is_control on the backend is the whole Cc category
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(name)) return "control characters are not allowed";
+  if (/[\/\\:*?<>|"]/.test(name)) return "characters / \\ : * ? < > | \" are not allowed";
+  if (name.includes("..") || name.endsWith(".") || name.endsWith(" ")) {
+    return "\"..\", a trailing dot or a trailing space are not allowed";
+  }
+  if (["registry", "pool", "sources", "report"].includes(name.toLowerCase())) {
+    return "reserved name";
+  }
+  // internal data-dir files: never backed up (probe configs carry credentials)
+  if (name.startsWith(".") || name.startsWith("cfg_") || name === "manifest") {
+    return "conflicts with an internal file name";
+  }
+  // Win32 drops trailing spaces/dots of the stem: "NUL .json" is the device
+  const stem = name.split(".")[0].replace(/[ .]+$/, "");
+  if (/^(con|prn|aux|nul|conin\$|conout\$|com[1-9]|lpt[1-9])$/i.test(stem)) {
+    return "reserved Windows device name";
+  }
+  // would be mistaken for the history file of another collection (a dot is
+  // required: the backend only checks the part after the last one)
+  const dot = name.lastIndexOf(".");
+  if (dot >= 0 && /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/.test(name.slice(dot + 1))) {
+    return "looks like a history file name";
+  }
+  return null;
+}
+
+// Pure: the first problem with the edited collection list, or null. Duplicates
+// are compared case-insensitively: on Windows/macOS Foo.json and foo.json are
+// the same file, so the second collection would silently overwrite the first.
+function collectionsProblem(cols) {
+  const seen = new Set();
+  for (const c of cols) {
+    const p = collectionNameProblem(c.name);
+    if (p) return `Collection "${c.name}": ${p}`;
+    const key = c.name.toLowerCase();
+    if (seen.has(key)) return `Duplicate collection "${c.name}"`;
+    seen.add(key);
+  }
+  return null;
+}
+
+function collections() {
+  if (Array.isArray(cfg?.collections) && cfg.collections.length) {
+    return cfg.collections.map((c) => c.name).filter(Boolean);
+  }
+  return [cfg?.collection || "all-open-whitelist"];
+}
+
+function renderCollectionSelect() {
+  const sel = $("sub-col");
+  const keep = sel.value;
+  sel.innerHTML = "";
+  for (const n of collections()) {
+    const o = document.createElement("option");
+    o.value = n;
+    o.textContent = n;
+    sel.append(o);
+  }
+  if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+  // clear synchronously: a click before the async refresh returns would
+  // otherwise roll back the newly selected collection with an old stamp
+  sel.onchange = () => { updateSubUrl(); $("hist-list").innerHTML = ""; refreshHistory(); refreshStatus(); };
+  updateSubUrl();
+}
+
+// Only the newest request may render: a slow answer for the previous
+// collection would otherwise leave its stamps clickable under the new one
+// (the stamps are the same across collections - one sweep publishes all).
+let histSeq = 0;
+
+async function refreshHistory() {
+  if (!cfg) return;
+  const seq = ++histSeq;
+  const list = $("hist-list");
   try {
-    cfg = await invoke("read_config", { path: $("cfg-path").value });
-    const listen = cfg.listen || "127.0.0.1:18081";
-    $("sub-url").value = `http://${listen}/share/col/${cfg.collection || "all-open-whitelist"}`;
-    renderSources();
-    $("save-state").textContent = "";
-    toast("Конфиг прочитан", "ok");
+    const items = await invoke("history", {
+      config: $("cfg-path").value,
+      collection: $("sub-col").value || collections()[0],
+    });
+    if (seq !== histSeq) return;
+    list.innerHTML = "";
+    if (!items.length) {
+      list.innerHTML = '<span class="hint">history is empty</span>';
+      return;
+    }
+    for (const it of items) {
+      const row = document.createElement("div");
+      row.className = "src";
+      const stamp = document.createElement("span");
+      stamp.className = "hint";
+      stamp.textContent = it.stamp;
+      const size = document.createElement("span");
+      size.className = "hint";
+      size.textContent = `${it.bytes} B`;
+      const btn = document.createElement("button");
+      btn.textContent = "Roll back";
+      btn.onclick = () => rollbackTo(it.stamp);
+      row.append(stamp, size, btn);
+      list.append(row);
+    }
   } catch (e) {
-    $("save-state").innerHTML = 'не прочитался <button id="btn-create">Создать конфиг</button>';
+    if (seq !== histSeq) return;
+    list.innerHTML = "";
+    const span = document.createElement("span");
+    span.className = "bad";
+    span.textContent = String(e);
+    list.append(span);
+  }
+}
+
+async function rollbackTo(stamp) {
+  const col = $("sub-col").value;
+  if (await invoke("engine_running")) {
+    toast("Stop the engine: the next cycle would overwrite the rollback", "bad");
+    return;
+  }
+  // with history off the replaced artifact is not kept: say so, do not promise it
+  const keeps = (cfg?.artifact_history ?? 20) > 0;
+  const msg = keeps
+    ? `Roll back "${col}" to ${stamp}? The current artifact will be kept in history.`
+    : `Roll back "${col}" to ${stamp}? History is disabled (artifact_history: 0): the current artifact will be overwritten without a copy.`;
+  if (!confirm(msg)) return;
+  try {
+    toast(await invoke("rollback", { config: $("cfg-path").value, collection: col, stamp }), "ok");
+    await refreshHistory();
+    await refreshStatus();
+  } catch (e) { toast("Rollback failed: " + e, "bad"); }
+}
+
+// The link is pasted into a client on this machine: a wildcard bind address
+// (0.0.0.0 / ::) is not a destination to connect to, loopback is.
+function subscriptionHost(listen) {
+  const s = (listen || "").trim() || "127.0.0.1:18081";
+  if (s.startsWith("0.0.0.0:")) return "127.0.0.1:" + s.slice(8);
+  if (s.startsWith("[::]:")) return "[::1]:" + s.slice(5);
+  return s;
+}
+
+function updateSubUrl() {
+  const listen = subscriptionHost(cfg?.listen);
+  const name = $("sub-col").value || collections()[0];
+  // the server decodes the path: a name with a space, '#' or non-ASCII must
+  // be encoded here or the link points at another resource
+  $("sub-url").value = `http://${listen}/share/col/${encodeURIComponent(name)}`;
+}
+
+// Only the newest read may apply: a slow load would otherwise overwrite a
+// save that happened while it was in flight (and revert every row).
+let cfgSeq = 0;
+
+async function loadConfig() {
+  const seq = ++cfgSeq;
+  try {
+    const loaded = await invoke("read_config", { path: $("cfg-path").value });
+    if (seq !== cfgSeq) return;
+    cfg = loaded;
+    // what the backend actually reads, not the fallback field
+    $("data-dir").value = cfg.data_dir || $("data-dir").value;
+    store.setItem("data-dir", $("data-dir").value);
+    renderCollectionSelect();
+    $("sub-hint").textContent = cfg.token_file
+      ? "Token is enabled: append ?token=<token from token_file> to the link."
+      : "Paste this link into a VPN client (Exclave, Happ, v2rayNG, Clash…).";
+    renderSources();
+    renderCols();
+    refreshHistory();
+    refreshBackups();
+    $("save-state").textContent = "";
+    toast("Config loaded", "ok");
+  } catch (e) {
+    if (seq !== cfgSeq) return;
+    cfg = null; // never save to a path whose config we could not read
+    // the old rows belong to another config: their stamps must not stay
+    // clickable - and an answer already in flight must not repaint them
+    histSeq++;
+    backupsSeq++;
+    statusSeq++;
+    $("hist-list").innerHTML = "";
+    $("backup-list").innerHTML = "";
+    $("save-state").innerHTML = 'failed to read <button id="btn-create">Create config</button>';
     $("save-state").className = "hint bad";
     $("btn-create").onclick = async () => {
       try {
         await invoke("ensure_config", { path: $("cfg-path").value });
         await loadConfig();
-      } catch (err) { toast("Не создался: " + err, "bad"); }
+      } catch (err) { toast("Could not create: " + err, "bad"); }
     };
-    toast("Конфиг не прочитался: " + e, "bad");
+    toast("Could not read config: " + e, "bad");
   }
 }
 
 async function saveConfig() {
   if (!cfg) return;
+  const splitList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
   const sources = [];
   for (const row of document.querySelectorAll("#src-list .src")) {
     const name = row.querySelector(".s-name").value.trim();
     const url = row.querySelector(".s-url").value.trim();
-    if (name && url) sources.push({ name, url });
+    if (!name && !url) continue; // empty, newly added row
+    if (!name || !url) { toast("A source needs both a name and a URL", "bad"); return; }
+    sources.push({ ...row._orig, name, url });
   }
-  cfg.sources = sources;
+  const cols = [];
+  for (const row of document.querySelectorAll("#col-list .col")) {
+    const name = row.querySelector(".c-name").value.trim();
+    if (!name) continue;
+    const orig = row._orig && Object.keys(row._orig).length
+      ? row._orig
+      : (colMeta.get(name) || {});
+    // untouched text keeps the original array: a tag may itself contain a comma
+    const read = (selector, key) => {
+      const text = row.querySelector(selector).value;
+      const original = orig[key] || [];
+      return text === original.join(", ") ? original : splitList(text);
+    };
+    const c = { name };
+    const tags = read(".c-tags", "tags");
+    const srcs = read(".c-srcs", "sources");
+    if (tags.length) c.tags = tags;
+    if (srcs.length) c.sources = srcs;
+    cols.push(c);
+  }
+  const problem = sourcesProblem(sources) || collectionsProblem(cols);
+  if (problem) { toast(problem, "bad"); return; }
+  const next = applyEdits(cfg, sources, cols);
   try {
-    await invoke("save_config", { path: $("cfg-path").value, config: cfg });
-    $("save-state").textContent = `сохранено: ${sources.length} источников (бэкап .bak)`;
+    // the file may have changed under us (an editor, another instance): do
+    // not silently overwrite those edits
+    let onDisk = null;
+    try { onDisk = await invoke("read_config", { path: $("cfg-path").value }); }
+    catch (e) { /* missing file: the save creates it */ }
+    if (onDisk !== null && stableJson(onDisk) !== stableJson(cfg)
+        && !confirm("The config on disk changed since it was loaded. Overwrite it with the current edits?")) {
+      toast("Save cancelled: reload the config", "bad");
+      return;
+    }
+    // a read still in flight must not apply after this save
+    cfgSeq++;
+    await invoke("save_config", { path: $("cfg-path").value, config: next });
+    cfg = next;
+    renderCollectionSelect();
+    renderCols();
+    refreshHistory();
+    refreshBackups();
+    $("save-state").textContent =
+      `saved: ${sources.length} sources, ${cols.length} collections (.bak backup)`;
     $("save-state").className = "hint ok";
-    toast("Сохранено", "ok");
+    const running = await invoke("engine_running");
+    toast(
+      running
+        ? "Saved; the engine will pick up the changes on the next cycle (listen, token and data_dir need a restart)"
+        : "Saved",
+      "ok"
+    );
   } catch (e) {
-    $("save-state").textContent = "ошибка";
+    $("save-state").textContent = "error";
     $("save-state").className = "hint bad";
-    toast("Ошибка сохранения: " + e, "bad");
+    toast("Save failed: " + e, "bad");
   }
 }
 
+let statusSeq = 0;
+
 async function refreshStatus() {
+  const seq = ++statusSeq;
   try {
-    const st = await invoke("status", { dataDir: $("data-dir").value,
-                                        collection: cfg?.collection || "all-open-whitelist" });
+    const st = await invoke("status", { dataDir: cfg?.data_dir || $("data-dir").value,
+                                        collection: $("sub-col").value || cfg?.collection || "all-open-whitelist" });
+    // a slower answer for a previous collection must not repaint the cards
+    if (seq !== statusSeq) return;
     const rep = st.report || {};
     const cards = [
-      ["опубликовано", st.published],
-      ["пул", rep.pool ?? "\u2014"],
-      ["живых", rep.up ?? "\u2014"],
-      ["проверено", rep.tested ?? "\u2014"],
-      ["длительность, с", rep.duration_sec ?? "\u2014"],
-      ["последний прогон", rep.checked_at ? String(rep.checked_at).replace("T", " ").slice(0, 16) : "\u2014"],
+      ["published", st.published],
+      ["pool", rep.pool ?? "\u2014"],
+      ["alive", rep.up ?? "\u2014"],
+      ["tested", rep.tested ?? "\u2014"],
+      ["registry", rep.registry ?? "\u2014"],
+      ["duration, s", rep.duration_sec ?? "\u2014"],
+      ["last run", rep.checked_at ? String(rep.checked_at).replace("T", " ").slice(0, 16) : "\u2014"],
     ];
-    $("cards").innerHTML = cards.map(([k, v]) =>
-      `<div class="card"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
-    $("services").innerHTML = Object.entries(rep.services || {})
-      .map(([n, c]) => `<span>${n} ${c}</span>`).join("");
+    // DOM nodes with textContent, never innerHTML: a service name comes from
+    // the config and this webview can call every Tauri command
+    const cardBox = $("cards");
+    cardBox.innerHTML = "";
+    for (const [k, v] of cards) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const val = document.createElement("div");
+      val.className = "v";
+      val.textContent = v;
+      const key = document.createElement("div");
+      key.className = "k";
+      key.textContent = k;
+      card.append(val, key);
+      cardBox.append(card);
+    }
+    const svcBox = $("services");
+    svcBox.innerHTML = "";
+    for (const [n, c] of Object.entries(rep.services || {})) {
+      const span = document.createElement("span");
+      span.textContent = `${n} ${c}`;
+      svcBox.append(span);
+    }
     const running = await invoke("engine_running");
+    if (seq !== statusSeq) return;
     $("engine-dot").className = "dot" + (running ? " on" : "");
-    $("engine-label").textContent = running ? "движок работает" : "движок остановлен";
+    $("engine-label").textContent = running ? "engine running" : "engine stopped";
     $("btn-start").disabled = running;
     $("btn-stop").disabled = !running;
   } catch (e) { console.error(e); }
@@ -234,14 +601,142 @@ async function refreshStatus() {
 async function startEngine() {
   try {
     toast(await invoke("start_engine", { config: $("cfg-path").value }), "ok");
-  } catch (e) { toast("Не запустился: " + e, "bad"); }
+  } catch (e) { toast("Failed to start: " + e, "bad"); }
   refreshStatus();
 }
 
 async function stopEngine() {
-  try { await invoke("stop_engine"); toast("Остановлен", "ok"); }
+  // the backend only sets the flag: the current sweep finishes first
+  try { await invoke("stop_engine"); toast("Stopping: the current sweep will finish", "ok"); }
   catch (e) { toast(String(e), "bad"); }
   refreshStatus();
+}
+
+async function makeBackup() {
+  // a copy next to a running restore would mix two moments
+  if (backupBusy) {
+    toast("Wait for the current operation to finish", "bad");
+    return;
+  }
+  backupBusy = true;
+  const btn = $("btn-backup");
+  btn.disabled = true;
+  try {
+    const res = await invoke("backup", { config: $("cfg-path").value });
+    // best_effort comes from the actual lock, not from a guess
+    $("backup-state").textContent = res.best_effort
+      ? `${res.path} (best-effort: write in progress)`
+      : res.path;
+    if (res.best_effort) toast("Backup is best-effort: write in progress", "");
+    else toast("Backup ready", "ok");
+    refreshBackups();
+  } catch (e) {
+    $("backup-state").textContent = "";
+    toast("Backup failed: " + e, "bad");
+  } finally { btn.disabled = false; backupBusy = false; }
+}
+
+let backupBusy = false;
+
+// One backup operation at a time: a delete during a restore would make the
+// restore fail (it verifies files before writing, so no data is lost).
+async function withBackupBusy(fn) {
+  // two clicks before the first await would otherwise run two operations,
+  // and the first finally would re-enable the buttons while the second runs
+  if (backupBusy) {
+    toast("Wait for the current operation to finish", "bad");
+    return;
+  }
+  backupBusy = true;
+  for (const b of document.querySelectorAll("#backup-list button")) b.disabled = true;
+  try { await fn(); } finally {
+    backupBusy = false;
+    await refreshBackups();
+  }
+}
+
+let backupsSeq = 0;
+
+async function refreshBackups() {
+  const list = $("backup-list");
+  const seq = ++backupsSeq;
+  try {
+    const items = await invoke("backups", { config: $("cfg-path").value });
+    if (seq !== backupsSeq) return;
+    list.innerHTML = "";
+    if (!items.length) {
+      list.innerHTML = '<span class="hint">no backups</span>';
+      return;
+    }
+    for (const it of items) {
+      const row = document.createElement("div");
+      row.className = "src";
+      const name = document.createElement("span");
+      name.className = "hint";
+      name.textContent = it.name;
+      // a non-UTF-8 name is shown lossily; the id is what the commands accept
+      name.title = it.id;
+      const info = document.createElement("span");
+      info.className = "hint";
+      info.textContent = it.valid ? `${it.files} files, ${it.bytes} B` : "corrupted";
+      const actions = document.createElement("span");
+      actions.style.display = "flex";
+      actions.style.gap = "6px";
+      const btn = document.createElement("button");
+      btn.textContent = "Restore";
+      btn.disabled = backupBusy || !it.valid;
+      btn.onclick = () => restoreBackup(it.id, it.name);
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.textContent = "✕";
+      del.title = "Delete backup";
+      del.disabled = backupBusy;
+      del.onclick = () => deleteBackup(it.id, it.name);
+      actions.append(btn, del);
+      row.append(name, info, actions);
+      list.append(row);
+    }
+  } catch (e) {
+    if (seq !== backupsSeq) return;
+    list.innerHTML = "";
+    const span = document.createElement("span");
+    span.className = "bad";
+    span.textContent = String(e);
+    list.append(span);
+  }
+}
+
+async function restoreBackup(id, name) {
+  // before the confirm: a dialog that is followed by nothing is a lie
+  if (backupBusy) {
+    toast("Wait for the current operation to finish", "bad");
+    return;
+  }
+  if (await invoke("engine_running")) {
+    toast("Stop the engine: restore would overwrite the state", "bad");
+    return;
+  }
+  if (!confirm(`Restore state from "${name}"? The current state will be saved to backups first.`)) return;
+  try {
+    await withBackupBusy(async () => {
+      toast(await invoke("restore_backup", { config: $("cfg-path").value, name: id }), "ok");
+      await refreshStatus();
+      await refreshHistory();
+    });
+  } catch (e) { toast("Restore failed: " + e, "bad"); }
+}
+
+async function deleteBackup(id, name) {
+  if (backupBusy) {
+    toast("Wait for the current operation to finish", "bad");
+    return;
+  }
+  if (!confirm(`Delete backup "${name}"? This is irreversible.`)) return;
+  try {
+    await withBackupBusy(async () => {
+      toast(await invoke("delete_backup", { config: $("cfg-path").value, name: id }), "ok");
+    });
+  } catch (e) { toast("Delete failed: " + e, "bad"); }
 }
 
 async function refreshLog() {
@@ -251,7 +746,7 @@ async function refreshLog() {
       lines = await invoke("tail_log", { path: $("log-path").value, lines: 40 });
     }
     const el = $("log");
-    el.textContent = lines.join("\n") || "(пусто)";
+    el.textContent = lines.join("\n") || "(empty)";
     el.scrollTop = el.scrollHeight;
   } catch (e) { console.error(e); }
 }
@@ -260,13 +755,28 @@ $("btn-start").onclick = startEngine;
 $("btn-stop").onclick = stopEngine;
 $("btn-save").onclick = saveConfig;
 $("btn-reload").onclick = loadConfig;
-$("btn-add").onclick = () => $("src-list").append(srcRow("", ""));
+$("btn-hist").onclick = refreshHistory;
+$("btn-backup").onclick = makeBackup;
+$("btn-backup-refresh").onclick = refreshBackups;
+$("btn-add").onclick = () => $("src-list").append(srcRow(null));
+$("btn-col-add").onclick = () => $("col-list").append(colRow(null));
 $("btn-copy").onclick = async () => {
-  await navigator.clipboard.writeText($("sub-url").value);
-  toast("Ссылка скопирована", "ok");
+  try {
+    await navigator.clipboard.writeText($("sub-url").value);
+    toast("Link copied", "ok");
+  } catch (e) {
+    toast("Copy failed: " + e, "bad");
+  }
 };
 
-loadConfig().then(refreshStatus);
+// the header version comes from the app: the static text is only a fallback
+if (window.__TAURI__?.app?.getVersion) {
+  window.__TAURI__.app.getVersion()
+    .then((v) => { document.querySelector("header .ver").textContent = "v" + v; })
+    .catch(() => {});
+}
+
+loadConfig().then(() => { refreshStatus(); refreshHistory(); refreshBackups(); });
 setInterval(() => { refreshStatus(); refreshLog(); }, 5000);
 </script>
 </body>
