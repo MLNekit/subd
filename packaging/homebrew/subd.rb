@@ -2,8 +2,7 @@ class Subd < Formula
   desc "Self-hosted subscription service for VPN proxy pools"
   homepage "https://github.com/MLNekit/subd"
   url "https://github.com/MLNekit/subd/archive/refs/tags/v1.1.0.tar.gz"
-  # fill with the sha256 of the v1.1.0 source tarball (docs/RELEASING.md)
-  sha256 "TODO"
+  sha256 "8a641c31990e11d622d2750662fd91ecb815946d8beaca242bb640f0453356bb"
   license "MIT"
 
   depends_on "rust" => :build

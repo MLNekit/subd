@@ -14,7 +14,7 @@
              (url "https://github.com/MLNekit/subd")
              (commit (string-append "v" version))))
        (file-name (git-file-name name version))
-       (sha256 (base32 "TODO"))))
+       (sha256 (base32 "0f7pxi8abpknvsr06shgccwibadij1xlv17xclkar34z1dr75pzr"))))
     (build-system cargo-build-system)
     (arguments
      `(#:cargo-inputs (("rust-serde" ,rust-serde-1)

@@ -8,8 +8,7 @@ rustPlatform.buildRustPackage {
     owner = "MLNekit";
     repo = "subd";
     rev = "v1.1.0";
-    # fill with the source hash of the v1.1.0 tag (docs/RELEASING.md)
-    hash = "TODO";
+    hash = "sha256-+d9ycgufjKwmZf2ETXuQsakVOWMPagOy3nbepVDs9zg=";
   };
 
   cargoHash = "sha256-MKSjX83FKImUsGkGbhh+pxaCor3pVDcdPf0TJrGL7/k=";

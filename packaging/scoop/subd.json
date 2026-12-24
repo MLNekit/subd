@@ -6,7 +6,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/MLNekit/subd/releases/download/v1.1.0/subd-x86_64-pc-windows-msvc.zip",
-      "hash": "TODO"
+      "hash": "5d8e2b7eadc857be8ffc96c5cbfb0214e2c276cf1a09d8075a7600893f26ba5f"
     }
   },
   "bin": "subd.exe",

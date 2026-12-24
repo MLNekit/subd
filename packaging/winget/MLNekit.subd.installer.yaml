@@ -4,7 +4,6 @@ InstallerType: wix
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/MLNekit/subd/releases/download/v1.1.0/subd_1.1.0_x64_en-US.msi
-    # fill with the sha256 of the v1.1.0 MSI (docs/RELEASING.md)
-    InstallerSha256: TODO
+    InstallerSha256: d050f6fd2456992695cb0332b636949fd0ec3d9da5add246f752ead768199017
 ManifestType: installer
 ManifestVersion: 1.6.0

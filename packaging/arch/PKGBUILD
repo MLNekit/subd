@@ -10,8 +10,7 @@ depends=("curl" "shadow")
 makedepends=("cargo")
 install=subd.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-# fill with the sha256 of the v1.1.0 source tarball (docs/RELEASING.md)
-sha256sums=("TODO")
+sha256sums=("8a641c31990e11d622d2750662fd91ecb815946d8beaca242bb640f0453356bb")
 # the unit reads /etc/subd/config.json: keep the user's edits across upgrades
 backup=("etc/subd/config.json")
 
